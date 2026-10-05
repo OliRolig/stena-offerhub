@@ -1,0 +1,14 @@
+/* Wide screens: the card stays beside the form while scrolling. Tablets: see NewQuotation.razor.css. */
+@media (min-width: 1200px) {
+    .bv-summary {
+        position: sticky;
+        top: 1rem;
+    }
+}
+
+@media (max-width: 1199.98px) {
+    .bv-summary {
+        border-bottom-left-radius: 0;
+        border-bottom-right-radius: 0;
+    }
+}

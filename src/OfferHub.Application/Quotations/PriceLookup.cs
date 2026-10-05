@@ -9,6 +9,34 @@ namespace OfferHub.Application.Quotations;
 /// </summary>
 public sealed class PriceLookup(IPriceListRepository priceLists)
 {
+    /// <summary>All price lists that can be assigned to a customer.</summary>
+    public async Task<IReadOnlyList<PriceListOption>> GetPriceListOptionsAsync(CancellationToken cancellationToken = default)
+    {
+        var all = await priceLists.GetAllAsync(cancellationToken);
+        return [.. all.Select(p => new PriceListOption(p.Number, p.Name))];
+    }
+
+    /// <summary>
+    /// The fractions on the price list that applies to the customer on the given date, ordered by description.
+    /// </summary>
+    public async Task<IReadOnlyList<FractionOption>> GetAvailableFractionsAsync(
+        IReadOnlyCollection<int> assignedPriceListNumbers,
+        DateOnly quotationDate,
+        CancellationToken cancellationToken = default)
+    {
+        var priceListNumber = PriceListRules.SelectApplicablePriceList(assignedPriceListNumbers);
+        var priceList = await priceLists.GetAsync(priceListNumber, cancellationToken);
+        var version = priceList?.GetVersionValidOn(quotationDate);
+        if (version is null)
+        {
+            return [];
+        }
+
+        return [.. version.Prices
+            .OrderBy(p => p.Description, StringComparer.CurrentCulture)
+            .Select(p => new FractionOption(p.ItemNumber, p.Description))];
+    }
+
     /// <summary>
     /// Returns the prices from the applicable price list version, or null if the price list, a valid version
     /// or the fraction is missing.

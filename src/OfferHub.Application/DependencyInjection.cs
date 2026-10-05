@@ -10,6 +10,7 @@ public static class DependencyInjection
     {
         services.AddScoped<PriceListAdministration>();
         services.AddScoped<PriceLookup>();
+        services.AddScoped<QuotationDraftPricing>();
         return services;
     }
 }

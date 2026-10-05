@@ -1,0 +1,31 @@
+/* Touch-friendly controls for tablet use during customer meetings. */
+.quotation-page .form-control,
+.quotation-page .form-select,
+.quotation-page .btn {
+    min-height: 44px;
+}
+
+.quotation-page .form-control[readonly] {
+    background-color: var(--bs-secondary-bg);
+}
+
+.quotation-page .form-switch {
+    padding-left: 3.5em;
+}
+
+.quotation-page .form-switch .form-check-input {
+    width: 2.75em;
+    height: 1.5em;
+    margin-left: -3.5em;
+    margin-top: 0;
+}
+
+/* Tablets and phones: keep BV visible at the bottom of the screen while adjusting prices.
+   The column is sticky (not the card), because a sticky element can only move within its parent. */
+@media (max-width: 1199.98px) {
+    .bv-summary-col {
+        position: sticky;
+        bottom: 0;
+        z-index: 10;
+    }
+}
