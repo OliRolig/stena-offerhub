@@ -14,8 +14,21 @@ Out of scope: integration with ERP/CRM/NAV.
 
 ## Status
 
-Solution skeleton exists (structure: see `docs/architecture.md`). Implemented so far: the BV calculation
-in `OfferHub.Domain/Quotations` (`BvCalculator`). Application, InMemory and Web are still empty shells.
+Solution skeleton exists (structure: see `docs/architecture.md`). Implemented so far:
+
+- BV calculation in `OfferHub.Domain/Quotations` (`BvCalculator`).
+- Price list model in `OfferHub.Domain/Pricing`, use cases `PriceListAdministration` (Pricing Administrator)
+  and `PriceLookup` (Sales Representative), and an in-memory repository with fictitious sample data.
+- The Web project has no pages beyond Home yet.
+
+## Price list rules
+
+- A `PriceList` has a number and immutable, dated `PriceListVersion`s; a new version cannot be back-dated.
+  The version valid on the quotation date applies.
+- Each fraction has a terminal and a branch cost price and a customer price per segment (A-D).
+- A customer can have several price lists: the **lowest number** wins. No price list means 15000 (safety
+  default); 15 is the small-customer list. (Assumption from the interview with Stena; confirm if in doubt.)
+- Not modelled yet: east/west terminal prices, index-based ("Skarp pris") prices, segment from BV3.
 
 ## BV calculation
 
