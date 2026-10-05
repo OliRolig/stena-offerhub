@@ -1,0 +1,106 @@
+# =============================================================================
+# CONFIDENTIALITY RULES (read first)
+# Stena prices and margins are trade secrets. This repository must only
+# contain FICTITIOUS data. Real data files are ignored everywhere, except in
+# the explicit samples/ folder, which may only hold fictitious data.
+# =============================================================================
+
+# Spreadsheets and data exports
+*.xlsx
+*.xlsm
+*.xlsb
+*.xls
+*.csv
+*.tsv
+# Excel lock files
+~$*
+
+# Fictitious sample data is allowed
+!samples/
+!samples/**/*.xlsx
+!samples/**/*.csv
+
+# Local databases
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+
+# Local configuration and secrets
+appsettings.*.local.json
+appsettings.Local.json
+secrets.json
+*.secrets.json
+.env
+.env.*
+*.pfx
+*.p12
+*.key
+*.pem
+
+# Generated customer-facing documents
+*.pdf
+!docs/**/*.pdf
+
+# =============================================================================
+# .NET
+# =============================================================================
+[Bb]in/
+[Oo]bj/
+[Dd]ebug/
+[Rr]elease/
+x64/
+x86/
+[Ll]og/
+[Ll]ogs/
+artifacts/
+*.user
+*.suo
+*.userprefs
+*.rsuser
+*.cache
+*.pdb
+*.nupkg
+*.snupkg
+project.lock.json
+project.fragment.lock.json
+.nuget/
+packages/
+
+# Test results and coverage
+[Tt]est[Rr]esult*/
+*.trx
+coverage/
+coverage*.json
+coverage*.xml
+coverage*.info
+*.coverage
+*.coveragexml
+
+# =============================================================================
+# Editors and IDEs
+# =============================================================================
+# VS Code: share recommended config, ignore personal settings
+.vscode/*
+!.vscode/extensions.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/settings.json
+.history/
+
+# Visual Studio / Rider
+.vs/
+.idea/
+*.sln.iml
+
+# =============================================================================
+# OS
+# =============================================================================
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Claude Code personal settings
+.claude/settings.local.json
+CLAUDE.local.md
