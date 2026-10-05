@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <BlazorDisableThrowNavigationException>true</BlazorDisableThrowNavigationException>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\OfferHub.Application\OfferHub.Application.csproj" />
+    <ProjectReference Include="..\OfferHub.Infrastructure.InMemory\OfferHub.Infrastructure.InMemory.csproj" />
+  </ItemGroup>
+
+</Project>
