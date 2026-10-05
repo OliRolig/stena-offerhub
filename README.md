@@ -50,7 +50,7 @@ stena-offerhub/
 ├─ src/                 # production code (Domain, Application, Infrastructure.*, Web)
 ├─ tests/               # xUnit test projects
 ├─ docs/                # architecture, git workflow, diagrams for the report
-│  └─ diagrams/         # use case, domain model, activity diagrams (Mermaid)
+│  └─ diagrams/         # use case, domain model, activity diagrams (PlantUML)
 ├─ samples/             # FICTITIOUS sample data only
 ├─ .vscode/             # shared editor tasks, launch config and extension recommendations
 ├─ global.json          # pinned .NET SDK version

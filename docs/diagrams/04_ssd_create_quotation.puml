@@ -1,0 +1,26 @@
+@startuml
+!include style.iuml
+hide footbox
+title System Sequence Diagram – UC1 Create Quotation
+
+actor ":Sales Representative" as SR
+participant ":Stena OfferHub" as SYS
+
+SR -> SYS : startNewQuotation()
+SYS --> SR : quotation form
+SR -> SYS : enterCustomer(sellerCode, cvr, customerNo)
+SYS --> SR : customer details and customer category
+loop for each waste fraction
+  SR -> SYS : addFraction(fraction, expectedQuantity)
+  SYS --> SR : applicable price from current price list version
+end
+SR -> SYS : selectContainer(containerType)
+SR -> SYS : selectTransport(transportType, distance, noOfTrips)
+SYS --> SR : quotation summary (revenue, BV1, BV2, BV3,\nsuggested customer category)
+opt price adjustment needed (UC2)
+  SR -> SYS : adjustPrice(fraction, newPrice)
+  SYS --> SR : recalculated BV1, BV2, BV3
+end
+SR -> SYS : saveQuotation()
+SYS --> SR : confirmation (quotation no., price list version used)
+@enduml
