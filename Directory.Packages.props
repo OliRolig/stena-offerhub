@@ -1,0 +1,13 @@
+<Project>
+  <!--
+    Central package management: all NuGet versions are pinned here, so both
+    developers always use the same versions. In .csproj files, reference
+    packages without a version: <PackageReference Include="xunit" />
+  -->
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Add <PackageVersion Include="..." Version="..." /> entries here. -->
+  </ItemGroup>
+</Project>
