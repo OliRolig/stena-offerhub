@@ -1,0 +1,12 @@
+{
+  "recommendations": [
+    "ms-dotnettools.csdevkit",
+    "ms-dotnettools.csharp",
+    "ms-dotnettools.vscode-dotnet-runtime",
+    "mhutchie.git-graph",
+    "bierner.markdown-mermaid",
+    "editorconfig.editorconfig",
+    "github.vscode-pull-request-github",
+    "streetsidesoftware.code-spell-checker"
+  ]
+}
