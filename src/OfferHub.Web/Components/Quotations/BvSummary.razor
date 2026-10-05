@@ -1,0 +1,44 @@
+@using OfferHub.Domain.Quotations
+
+@* On wide screens a card beside the form; on tablets a compact bar pinned to the bottom of the screen. *@
+<div class="card bv-summary shadow">
+    <div class="card-body py-2 py-xl-3">
+        <h2 class="h5 card-title d-none d-xl-block">Resultat pr. år</h2>
+        <p class="text-body-secondary small mb-1 mb-xl-3">
+            Prisliste @PriceListNumber · @DisplayFormat.Number(Result.TotalVolumeTons, 1) ton
+        </p>
+
+        <div class="row row-cols-3 row-cols-xl-1 g-2 g-xl-3">
+            @foreach (var (label, value, perTon, description) in Rows)
+            {
+                <div class="col">
+                    <div class="d-xl-flex justify-content-between align-items-baseline">
+                        <div>
+                            <span class="fw-semibold">@label</span>
+                            <span class="d-none d-xl-block small text-body-secondary">@description</span>
+                        </div>
+                        <div class="text-xl-end">
+                            <span class="d-block fs-5 @(value < 0 ? "text-danger" : string.Empty)" data-testid="@label">@DisplayFormat.Kroner(value)</span>
+                            <span class="d-block small text-body-secondary">@DisplayFormat.KronerWithDecimals(perTon) / ton</span>
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public BvResult Result { get; set; } = default!;
+
+    [Parameter]
+    public int PriceListNumber { get; set; }
+
+    private IEnumerable<(string Label, decimal Value, decimal? PerTon, string Description)> Rows =>
+    [
+        ("BV1", Result.Bv1, Result.Bv1PerTon, "Fraktioner og gebyrer"),
+        ("BV2", Result.Bv2, Result.Bv2PerTon, "+ transport og containere"),
+        ("BV3", Result.Bv3, Result.Bv3PerTon, "+ håndteringsomkostninger"),
+    ];
+}

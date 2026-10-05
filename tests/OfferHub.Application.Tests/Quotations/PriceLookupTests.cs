@@ -108,6 +108,37 @@ public class PriceLookupTests
     }
 
     [Fact]
+    public async Task GetPriceListOptionsAsync_SeveralPriceLists_ReturnsNumbersAndNames()
+    {
+        var lookup = new PriceLookup(new FakePriceListRepository(PriceListWithOneVersion(100, priceA: 0.6m)));
+
+        var options = await lookup.GetPriceListOptionsAsync();
+
+        Assert.Equal(new PriceListOption(100, "List 100"), Assert.Single(options));
+    }
+
+    [Fact]
+    public async Task GetAvailableFractionsAsync_ApplicablePriceList_ReturnsItsFractions()
+    {
+        var lookup = new PriceLookup(new FakePriceListRepository(
+            PriceListWithOneVersion(100, priceA: 0.6m),
+            PriceListWithOneVersion(PriceListRules.DefaultPriceListNumber, priceA: 0.1m)));
+
+        var fractions = await lookup.GetAvailableFractionsAsync([100], _september);
+
+        Assert.Equal(new FractionOption("F-100", "Cardboard"), Assert.Single(fractions));
+    }
+
+    [Fact]
+    public async Task GetAvailableFractionsAsync_NoValidVersion_ReturnsEmpty()
+    {
+        var lookup = new PriceLookup(new FakePriceListRepository(PriceListWithOneVersion(100, priceA: 0.6m)));
+
+        Assert.Empty(await lookup.GetAvailableFractionsAsync([100], _august.AddDays(-1)));
+        Assert.Empty(await lookup.GetAvailableFractionsAsync([], _september));
+    }
+
+    [Fact]
     public async Task FindPriceAsync_QuotationDateBeforeFirstVersion_ReturnsNull()
     {
         var lookup = new PriceLookup(new FakePriceListRepository(PriceListWithOneVersion(100, priceA: 0.6m)));
