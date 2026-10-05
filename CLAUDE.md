@@ -14,8 +14,20 @@ Out of scope: integration with ERP/CRM/NAV.
 
 ## Status
 
-Only the repository setup exists. Projects under `src/` and `tests/` are not created yet.
-Planned structure: see `docs/architecture.md`.
+Solution skeleton exists (structure: see `docs/architecture.md`). Implemented so far: the BV calculation
+in `OfferHub.Domain/Quotations` (`BvCalculator`). Application, InMemory and Web are still empty shells.
+
+## BV calculation
+
+`BvCalculator` deliberately copies the formulas of the current Excel quotation workbook
+("Kalkulationsskema" sheet), including its quirks, so results match Excel one-to-one:
+
+- BV1 = fraction BV1 + |fees| + internal transport
+- BV2 = fraction BV1 + |fees| + transport profit + container profit (internal transport **not** included)
+- BV3 = BV2 + handling costs (hardcoded -0.08 DKK/kg when branch differs from terminal)
+- Sign convention as in the workbook: negative = the customer pays Stena; fees are entered as positive.
+
+Do not "fix" these formulas without agreement from Stena; cell references are noted in code comments.
 
 ## Architecture rules
 
