@@ -104,3 +104,6 @@ desktop.ini
 # Claude Code personal settings
 .claude/settings.local.json
 CLAUDE.local.md
+
+# Background material from Stena (interviews, internal documents). Never commit.
+Dokumenter/

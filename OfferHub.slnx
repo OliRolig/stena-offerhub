@@ -1,2 +1,12 @@
 <Solution>
+  <Folder Name="/src/">
+    <Project Path="src/OfferHub.Domain/OfferHub.Domain.csproj" />
+    <Project Path="src/OfferHub.Application/OfferHub.Application.csproj" />
+    <Project Path="src/OfferHub.Infrastructure.InMemory/OfferHub.Infrastructure.InMemory.csproj" />
+    <Project Path="src/OfferHub.Web/OfferHub.Web.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/OfferHub.Domain.Tests/OfferHub.Domain.Tests.csproj" />
+    <Project Path="tests/OfferHub.Application.Tests/OfferHub.Application.Tests.csproj" />
+  </Folder>
 </Solution>
