@@ -1,0 +1,24 @@
+using OfferHub.Domain.Pricing;
+
+namespace OfferHub.Domain.Tests.Pricing;
+
+public class PriceListRulesTests
+{
+    [Fact]
+    public void SelectApplicablePriceList_NoPriceLists_ReturnsDefaultPriceList()
+    {
+        Assert.Equal(15000, PriceListRules.SelectApplicablePriceList([]));
+    }
+
+    [Fact]
+    public void SelectApplicablePriceList_SeveralPriceLists_ReturnsLowestNumber()
+    {
+        Assert.Equal(1225, PriceListRules.SelectApplicablePriceList([12523, 1225, 15000]));
+    }
+
+    [Fact]
+    public void SelectApplicablePriceList_SmallCustomerListAssigned_OverridesOtherLists()
+    {
+        Assert.Equal(15, PriceListRules.SelectApplicablePriceList([100, 15]));
+    }
+}

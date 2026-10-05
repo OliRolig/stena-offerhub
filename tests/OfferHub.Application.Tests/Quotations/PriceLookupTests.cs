@@ -1,0 +1,117 @@
+using OfferHub.Application.Quotations;
+using OfferHub.Domain.Pricing;
+
+namespace OfferHub.Application.Tests.Quotations;
+
+public class PriceLookupTests
+{
+    private static readonly DateOnly _august = new(2026, 8, 1);
+    private static readonly DateOnly _september = new(2026, 9, 1);
+
+    private static FractionPrice Cardboard(decimal priceA) =>
+        new("F-100", "Cardboard", 0.8m, 0.7m, new Dictionary<CustomerSegment, decimal>
+        {
+            [CustomerSegment.A] = priceA,
+            [CustomerSegment.B] = priceA - 0.1m,
+        });
+
+    private static PriceList PriceListWithOneVersion(int number, decimal priceA)
+    {
+        var priceList = new PriceList(number, $"List {number}");
+        priceList.PublishVersion(_august, [Cardboard(priceA)]);
+        return priceList;
+    }
+
+    private static PriceLookupRequest Request(
+        int[] assignedPriceLists,
+        string itemNumber = "F-100",
+        CustomerSegment segment = CustomerSegment.A,
+        CalculationBasis basis = CalculationBasis.TerminalPrice,
+        DateOnly? date = null) =>
+        new(assignedPriceLists, itemNumber, segment, basis, date ?? _september);
+
+    [Fact]
+    public async Task FindPriceAsync_SeveralAssignedPriceLists_UsesLowestNumber()
+    {
+        var lookup = new PriceLookup(new FakePriceListRepository(
+            PriceListWithOneVersion(100, priceA: 0.6m),
+            PriceListWithOneVersion(200, priceA: 0.9m)));
+
+        var result = await lookup.FindPriceAsync(Request([200, 100]));
+
+        Assert.NotNull(result);
+        Assert.Equal(100, result.PriceListNumber);
+        Assert.Equal(0.6m, result.CustomerPricePerKg);
+        Assert.Equal(0.8m, result.CostPricePerKg);
+    }
+
+    [Fact]
+    public async Task FindPriceAsync_NoAssignedPriceLists_UsesDefaultPriceList()
+    {
+        var lookup = new PriceLookup(new FakePriceListRepository(
+            PriceListWithOneVersion(PriceListRules.DefaultPriceListNumber, priceA: 0.1m)));
+
+        var result = await lookup.FindPriceAsync(Request([]));
+
+        Assert.Equal(PriceListRules.DefaultPriceListNumber, result?.PriceListNumber);
+        Assert.Equal(0.1m, result?.CustomerPricePerKg);
+    }
+
+    [Fact]
+    public async Task FindPriceAsync_QuotationDateBeforeNewVersion_UsesOldVersion()
+    {
+        var priceList = new PriceList(100, "Standard");
+        var august = priceList.PublishVersion(_august, [Cardboard(priceA: 0.6m)]);
+        var september = priceList.PublishVersion(_september, [Cardboard(priceA: 0.7m)]);
+        var lookup = new PriceLookup(new FakePriceListRepository(priceList));
+
+        var old = await lookup.FindPriceAsync(Request([100], date: _september.AddDays(-1)));
+        var current = await lookup.FindPriceAsync(Request([100], date: _september));
+
+        Assert.Equal(august.Id, old?.PriceListVersionId);
+        Assert.Equal(0.6m, old?.CustomerPricePerKg);
+        Assert.Equal(september.Id, current?.PriceListVersionId);
+        Assert.Equal(0.7m, current?.CustomerPricePerKg);
+    }
+
+    [Fact]
+    public async Task FindPriceAsync_BranchBasisAndSegmentB_ReturnsBranchCostAndSegmentPrice()
+    {
+        var lookup = new PriceLookup(new FakePriceListRepository(PriceListWithOneVersion(100, priceA: 0.6m)));
+
+        var result = await lookup.FindPriceAsync(Request([100], segment: CustomerSegment.B, basis: CalculationBasis.BranchPrice));
+
+        Assert.Equal(0.5m, result?.CustomerPricePerKg);
+        Assert.Equal(0.7m, result?.CostPricePerKg);
+    }
+
+    [Fact]
+    public async Task FindPriceAsync_SegmentNotOnPriceList_ReturnsCostPriceWithoutCustomerPrice()
+    {
+        var lookup = new PriceLookup(new FakePriceListRepository(PriceListWithOneVersion(100, priceA: 0.6m)));
+
+        var result = await lookup.FindPriceAsync(Request([100], segment: CustomerSegment.D));
+
+        Assert.NotNull(result);
+        Assert.Null(result.CustomerPricePerKg);
+        Assert.Equal(0.8m, result.CostPricePerKg);
+    }
+
+    [Theory]
+    [InlineData(100, "F-999")]
+    [InlineData(300, "F-100")]
+    public async Task FindPriceAsync_UnknownFractionOrPriceList_ReturnsNull(int priceListNumber, string itemNumber)
+    {
+        var lookup = new PriceLookup(new FakePriceListRepository(PriceListWithOneVersion(100, priceA: 0.6m)));
+
+        Assert.Null(await lookup.FindPriceAsync(Request([priceListNumber], itemNumber: itemNumber)));
+    }
+
+    [Fact]
+    public async Task FindPriceAsync_QuotationDateBeforeFirstVersion_ReturnsNull()
+    {
+        var lookup = new PriceLookup(new FakePriceListRepository(PriceListWithOneVersion(100, priceA: 0.6m)));
+
+        Assert.Null(await lookup.FindPriceAsync(Request([100], date: _august.AddDays(-1))));
+    }
+}

@@ -8,5 +8,6 @@
   <Folder Name="/tests/">
     <Project Path="tests/OfferHub.Domain.Tests/OfferHub.Domain.Tests.csproj" />
     <Project Path="tests/OfferHub.Application.Tests/OfferHub.Application.Tests.csproj" />
+    <Project Path="tests/OfferHub.Infrastructure.InMemory.Tests/OfferHub.Infrastructure.InMemory.Tests.csproj" />
   </Folder>
 </Solution>
