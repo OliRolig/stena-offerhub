@@ -1,0 +1,28 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Build and test
+        shell: bash
+        run: |
+          if [ ! -f OfferHub.slnx ]; then
+            echo "No solution yet, skipping build."
+            exit 0
+          fi
+          dotnet restore OfferHub.slnx
+          dotnet build OfferHub.slnx --no-restore --configuration Release
+          dotnet test OfferHub.slnx --no-build --configuration Release
