@@ -1,0 +1,307 @@
+@page "/quotations/new"
+@using OfferHub.Application.Quotations
+@using OfferHub.Domain.Pricing
+@using OfferHub.Domain.Quotations
+@using OfferHub.Web.Components.Quotations
+@inject PriceLookup PriceLookup
+@inject QuotationDraftPricing DraftPricing
+
+<PageTitle>Nyt tilbud – Stena OfferHub</PageTitle>
+
+<h1 class="h3 mb-3">Nyt tilbud</h1>
+
+<div class="row g-4 quotation-page">
+    <div class="col-xl-4 order-last bv-summary-col">
+        <BvSummary Result="_result" PriceListNumber="_draft.ApplicablePriceListNumber" />
+    </div>
+
+    <div class="col-xl-8">
+        <section class="card mb-4">
+            <div class="card-body">
+                <h2 class="h5 card-title">Kunde</h2>
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label" for="customer-name">Firmanavn</label>
+                        <input id="customer-name" class="form-control" @bind="_draft.CustomerName" />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label" for="cvr">CVR-nr.</label>
+                        <input id="cvr" class="form-control" inputmode="numeric" @bind="_draft.CvrNumber" />
+                    </div>
+                    <div class="col-sm-3">
+                        <label class="form-label" for="segment">Segment</label>
+                        <select id="segment" class="form-select" @bind="_draft.Segment" @bind:after="OnPricingInputChangedAsync">
+                            @foreach (var segment in Enum.GetValues<CustomerSegment>())
+                            {
+                                <option value="@segment">@segment</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-sm-5">
+                        <label class="form-label" for="basis">Beregningsgrundlag</label>
+                        <select id="basis" class="form-select" @bind="_draft.Basis" @bind:after="OnPricingInputChangedAsync">
+                            <option value="@CalculationBasis.TerminalPrice">Terminalpris</option>
+                            <option value="@CalculationBasis.BranchPrice">Filialpris</option>
+                        </select>
+                    </div>
+                    <div class="col-sm-4">
+                        <label class="form-label" for="date">Tilbudsdato</label>
+                        <input id="date" type="date" class="form-control" @bind="_draft.QuotationDate" @bind:after="OnPricingInputChangedAsync" />
+                    </div>
+                    <div class="col-12">
+                        <span class="form-label d-block">Prislister på kunden</span>
+                        <div class="d-flex flex-wrap gap-2">
+                            @foreach (var option in _priceListOptions)
+                            {
+                                var id = $"price-list-{option.Number}";
+                                <input type="checkbox" class="btn-check" id="@id" autocomplete="off"
+                                       checked="@_draft.AssignedPriceListNumbers.Contains(option.Number)"
+                                       @onchange="e => TogglePriceListAsync(option.Number, e.Value is true)" />
+                                <label class="btn btn-outline-primary" for="@id">@option.Number – @option.Name</label>
+                            }
+                        </div>
+                        <div class="form-text">
+                            Den laveste prisliste gælder. Uden prisliste bruges @PriceListRules.DefaultPriceListNumber.
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section class="mb-4">
+            <div class="d-flex align-items-center justify-content-between mb-2">
+                <h2 class="h5 mb-0">Fraktioner</h2>
+                <button type="button" class="btn btn-primary" @onclick="AddFraction">+ Tilføj fraktion</button>
+            </div>
+
+            @foreach (var line in _draft.Fractions)
+            {
+                var p = $"fraction-{_draft.Fractions.IndexOf(line)}";
+                <div class="card mb-3" @key="line">
+                    <div class="card-body">
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label class="form-label" for="@($"{p}-item")">Fraktion</label>
+                                <select id="@($"{p}-item")" class="form-select" @bind="line.ItemNumber" @bind:after="() => OnItemSelectedAsync(line)">
+                                    <option value="">Vælg fraktion …</option>
+                                    @foreach (var fraction in _fractionOptions)
+                                    {
+                                        <option value="@fraction.ItemNumber">@fraction.Description (@fraction.ItemNumber)</option>
+                                    }
+                                </select>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label" for="@($"{p}-volume")">Mængde pr. år (kg)</label>
+                                <input id="@($"{p}-volume")" type="number" min="0" step="100" inputmode="decimal" class="form-control"
+                                       @bind="line.AnnualVolumeKg" @bind:after="Recalculate" />
+                            </div>
+                            <div class="col-sm-6">
+                                <label class="form-label" for="@($"{p}-price")">
+                                    Kundepris (kr./kg)
+                                    @if (line.IsPriceAdjusted)
+                                    {
+                                        <span class="badge text-bg-warning ms-1">Justeret</span>
+                                    }
+                                </label>
+                                <div class="input-group">
+                                    <input id="@($"{p}-price")" type="number" step="0.01" inputmode="decimal" class="form-control"
+                                           @bind="line.CustomerPricePerKg" @bind:after="Recalculate" />
+                                    @if (line.IsPriceAdjusted)
+                                    {
+                                        <button type="button" class="btn btn-outline-secondary" @onclick="() => ResetPrice(line)">Nulstil</button>
+                                    }
+                                </div>
+                                @if (line.SuggestedCustomerPricePerKg is { } suggested)
+                                {
+                                    <div class="form-text">Prisliste: @DisplayFormat.Number(suggested, 2) kr./kg</div>
+                                }
+                            </div>
+                            <div class="col-sm-6">
+                                <label class="form-label" for="@($"{p}-cost")">@(_draft.Basis == CalculationBasis.TerminalPrice ? "Terminalpris" : "Filialpris") (kr./kg)</label>
+                                <input id="@($"{p}-cost")" type="text" class="form-control" value="@DisplayFormat.Number(line.CostPricePerKg, 2)" readonly />
+                            </div>
+                            <div class="col-12">
+                                <div class="form-check form-switch">
+                                    <input class="form-check-input" type="checkbox" role="switch" id="@($"{p}-moved")"
+                                           @bind="line.IsMovedBetweenSites" @bind:after="Recalculate" />
+                                    <label class="form-check-label" for="@($"{p}-moved")">Modtages på filial og flyttes til terminal</label>
+                                </div>
+                            </div>
+                            @if (line.IsMovedBetweenSites)
+                            {
+                                <div class="col-sm-6">
+                                    <label class="form-label" for="@($"{p}-internal")">Intern transport (kr./ton)</label>
+                                    <input id="@($"{p}-internal")" type="number" min="0" step="1" inputmode="decimal" class="form-control" placeholder="Ukendt – spørg filial"
+                                           @bind="line.InternalTransportPricePerTon" @bind:after="Recalculate" />
+                                </div>
+                            }
+                        </div>
+
+                        @if (line.IsPriceMissing)
+                        {
+                            <div class="alert alert-warning mt-3 mb-0">
+                                Prisliste @_draft.ApplicablePriceListNumber har ingen pris for denne fraktion på tilbudsdatoen.
+                            </div>
+                        }
+
+                        <div class="text-end mt-3">
+                            <button type="button" class="btn btn-outline-danger" @onclick="() => RemoveFraction(line)">Fjern</button>
+                        </div>
+                    </div>
+                </div>
+            }
+        </section>
+
+        <section class="mb-4">
+            <div class="d-flex align-items-center justify-content-between mb-2">
+                <h2 class="h5 mb-0">Transport</h2>
+                <button type="button" class="btn btn-primary" @onclick="AddTransport">+ Tilføj transport</button>
+            </div>
+            <p class="form-text">Negativt beløb = kunden betaler (som i Excel-arket).</p>
+
+            @foreach (var line in _draft.Transports)
+            {
+                var p = $"transport-{_draft.Transports.IndexOf(line)}";
+                <div class="card mb-3" @key="line">
+                    <div class="card-body row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label" for="@($"{p}-description")">Beskrivelse</label>
+                            <input id="@($"{p}-description")" class="form-control" placeholder="F.eks. kranbil, 60 km" @bind="line.Description" />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label" for="@($"{p}-trips")">Antal kørsler pr. år</label>
+                            <input id="@($"{p}-trips")" type="number" min="0" step="1" inputmode="numeric" class="form-control"
+                                   @bind="line.TripsPerYear" @bind:after="Recalculate" />
+                        </div>
+                        <div class="col-sm-6">
+                            <label class="form-label" for="@($"{p}-price")">Kundepris pr. kørsel (kr.)</label>
+                            <input id="@($"{p}-price")" type="number" step="1" inputmode="decimal" class="form-control"
+                                   @bind="line.CustomerPricePerTrip" @bind:after="Recalculate" />
+                        </div>
+                        <div class="col-sm-6">
+                            <label class="form-label" for="@($"{p}-cost")">Kostpris pr. kørsel (kr.)</label>
+                            <input id="@($"{p}-cost")" type="number" step="1" inputmode="decimal" class="form-control"
+                                   @bind="line.CostPricePerTrip" @bind:after="Recalculate" />
+                        </div>
+                        <div class="col-12 text-end">
+                            <button type="button" class="btn btn-outline-danger" @onclick="() => RemoveTransport(line)">Fjern</button>
+                        </div>
+                    </div>
+                </div>
+            }
+        </section>
+
+        <section class="mb-4">
+            <div class="d-flex align-items-center justify-content-between mb-2">
+                <h2 class="h5 mb-0">Containere</h2>
+                <button type="button" class="btn btn-primary" @onclick="AddContainer">+ Tilføj container</button>
+            </div>
+            <p class="form-text">Negativt beløb = kunden betaler (som i Excel-arket).</p>
+
+            @foreach (var line in _draft.Containers)
+            {
+                var p = $"container-{_draft.Containers.IndexOf(line)}";
+                <div class="card mb-3" @key="line">
+                    <div class="card-body row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label" for="@($"{p}-description")">Beskrivelse</label>
+                            <input id="@($"{p}-description")" class="form-control" placeholder="F.eks. 28 m³ container" @bind="line.Description" />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label" for="@($"{p}-count")">Antal</label>
+                            <input id="@($"{p}-count")" type="number" min="0" step="1" inputmode="numeric" class="form-control"
+                                   @bind="line.Count" @bind:after="Recalculate" />
+                        </div>
+                        <div class="col-sm-6">
+                            <label class="form-label" for="@($"{p}-price")">Kundeleje pr. måned (kr.)</label>
+                            <input id="@($"{p}-price")" type="number" step="1" inputmode="decimal" class="form-control"
+                                   @bind="line.CustomerRentPerMonth" @bind:after="Recalculate" />
+                        </div>
+                        <div class="col-sm-6">
+                            <label class="form-label" for="@($"{p}-cost")">Kostpris pr. måned (kr.)</label>
+                            <input id="@($"{p}-cost")" type="number" step="1" inputmode="decimal" class="form-control"
+                                   @bind="line.CostPerMonth" @bind:after="Recalculate" />
+                        </div>
+                        <div class="col-12 text-end">
+                            <button type="button" class="btn btn-outline-danger" @onclick="() => RemoveContainer(line)">Fjern</button>
+                        </div>
+                    </div>
+                </div>
+            }
+        </section>
+    </div>
+</div>
+
+@code {
+    private readonly QuotationDraft _draft = new() { QuotationDate = DateOnly.FromDateTime(DateTime.Today) };
+    private IReadOnlyList<PriceListOption> _priceListOptions = [];
+    private IReadOnlyList<FractionOption> _fractionOptions = [];
+    private BvResult _result = BvCalculator.Calculate(new QuotationLines());
+
+    protected override async Task OnInitializedAsync()
+    {
+        _priceListOptions = await PriceLookup.GetPriceListOptionsAsync();
+        await LoadFractionOptionsAsync();
+        _draft.Fractions.Add(new FractionDraftLine());
+        Recalculate();
+    }
+
+    private async Task LoadFractionOptionsAsync() =>
+        _fractionOptions = await PriceLookup.GetAvailableFractionsAsync(_draft.AssignedPriceListNumbers, _draft.QuotationDate);
+
+    private async Task OnPricingInputChangedAsync()
+    {
+        await LoadFractionOptionsAsync();
+        await DraftPricing.RefreshPricesAsync(_draft);
+        Recalculate();
+    }
+
+    private async Task TogglePriceListAsync(int number, bool isAssigned)
+    {
+        _draft.AssignedPriceListNumbers.Remove(number);
+        if (isAssigned)
+        {
+            _draft.AssignedPriceListNumbers.Add(number);
+        }
+
+        await OnPricingInputChangedAsync();
+    }
+
+    private async Task OnItemSelectedAsync(FractionDraftLine line)
+    {
+        await DraftPricing.ApplyPriceAsync(_draft, line);
+        Recalculate();
+    }
+
+    private void ResetPrice(FractionDraftLine line)
+    {
+        line.ResetToSuggestedPrice();
+        Recalculate();
+    }
+
+    private void Recalculate() => _result = _draft.Calculate();
+
+    private void AddFraction() => _draft.Fractions.Add(new FractionDraftLine());
+
+    private void AddTransport() => _draft.Transports.Add(new TransportDraftLine());
+
+    private void AddContainer() => _draft.Containers.Add(new ContainerDraftLine());
+
+    private void RemoveFraction(FractionDraftLine line)
+    {
+        _draft.Fractions.Remove(line);
+        Recalculate();
+    }
+
+    private void RemoveTransport(TransportDraftLine line)
+    {
+        _draft.Transports.Remove(line);
+        Recalculate();
+    }
+
+    private void RemoveContainer(ContainerDraftLine line)
+    {
+        _draft.Containers.Remove(line);
+        Recalculate();
+    }
+}

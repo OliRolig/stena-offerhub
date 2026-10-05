@@ -19,7 +19,10 @@ Solution skeleton exists (structure: see `docs/architecture.md`). Implemented so
 - BV calculation in `OfferHub.Domain/Quotations` (`BvCalculator`).
 - Price list model in `OfferHub.Domain/Pricing`, use cases `PriceListAdministration` (Pricing Administrator)
   and `PriceLookup` (Sales Representative), and an in-memory repository with fictitious sample data.
-- The Web project has no pages beyond Home yet.
+- Quotation page `/quotations/new` (`NewQuotation.razor`): customer, fraction/transport/container lines,
+  prices pre-filled from the price list (adjustable), live BV1/BV2/BV3. State lives in
+  `Application/Quotations/QuotationDraft`; the page only binds to it. Not saved yet, no PDF yet.
+- UI text is Danish (end users are Danish sales representatives); code stays English.
 
 ## Price list rules
 
