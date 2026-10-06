@@ -1,3 +1,4 @@
+using OfferHub.Domain.Containers;
 using OfferHub.Domain.Pricing;
 using OfferHub.Domain.Quotations;
 
@@ -26,6 +27,35 @@ public sealed class QuotationDraft
     public List<TransportDraftLine> Transports { get; } = [];
 
     public List<ContainerDraftLine> Containers { get; } = [];
+
+    /// <summary>
+    /// Adds the fraction's container suggestion as a container line and a transport line for the emptyings.
+    /// Stena's rental cost is filled in; customer prices are left for the sales representative.
+    /// Returns false if there is no suggestion yet.
+    /// </summary>
+    public bool AddContainerSuggestion(FractionDraftLine fraction, IReadOnlyList<ContainerType> containers)
+    {
+        ArgumentNullException.ThrowIfNull(fraction);
+
+        if (fraction.SuggestContainers(containers) is not { } suggestion)
+        {
+            return false;
+        }
+
+        var container = suggestion.Container;
+        Containers.Add(new ContainerDraftLine
+        {
+            Description = $"{container.Name} – {fraction.Description} ({container.ItemNumber})",
+            Count = suggestion.Count,
+            CostPerMonth = container.CostPerMonth,
+        });
+        Transports.Add(new TransportDraftLine
+        {
+            Description = $"Tømning {container.Name} – {fraction.Description}",
+            TripsPerYear = suggestion.EmptyingsPerYear,
+        });
+        return true;
+    }
 
     public int ApplicablePriceListNumber =>
         PriceListRules.SelectApplicablePriceList(AssignedPriceListNumbers);

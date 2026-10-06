@@ -1,14 +1,171 @@
-/* Wide screens: the card stays beside the form while scrolling. Tablets: see NewQuotation.razor.css. */
+/* Dark panel so the result stands apart from the input form. */
+.bv-summary {
+    background: var(--oh-navy);
+    color: #fff;
+    border-radius: var(--oh-radius);
+    padding: 1.25rem 1.25rem 0.5rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.bv-summary-header {
+    padding-bottom: 1rem;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.bv-summary-title {
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: rgba(255, 255, 255, 0.65);
+    margin: 0 0 0.2rem;
+}
+
+.bv-summary-meta {
+    font-size: 0.875rem;
+    color: rgba(255, 255, 255, 0.85);
+}
+
+.bv-list {
+    margin: 0;
+}
+
+.bv-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 1rem;
+    padding: 1rem 0;
+}
+
+.bv-row + .bv-row {
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.bv-row dt {
+    font-weight: normal;
+}
+
+.bv-row dd {
+    margin: 0;
+    text-align: right;
+}
+
+.bv-label {
+    display: block;
+    font-weight: 600;
+    font-size: 0.9375rem;
+}
+
+.bv-description {
+    display: block;
+    font-size: 0.8125rem;
+    color: rgba(255, 255, 255, 0.6);
+}
+
+.bv-value {
+    display: block;
+    font-size: 1.5rem;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    line-height: 1.2;
+    white-space: nowrap;
+}
+
+.bv-value.is-negative {
+    color: #ffa59b;
+}
+
+.bv-per-ton {
+    display: block;
+    font-size: 0.8125rem;
+    color: rgba(255, 255, 255, 0.6);
+    white-space: nowrap;
+}
+
+/* Wide screens: the panel stays beside the form while scrolling. */
 @media (min-width: 1200px) {
     .bv-summary {
         position: sticky;
-        top: 1rem;
+        top: 1.5rem;
     }
 }
 
+/* Tablets and phones: compact bar at the bottom with the three values side by side. */
 @media (max-width: 1199.98px) {
     .bv-summary {
         border-bottom-left-radius: 0;
         border-bottom-right-radius: 0;
+        padding: 0.65rem 1rem 0.75rem;
+        box-shadow: 0 -4px 16px rgba(14, 34, 51, 0.18);
+    }
+
+    .bv-summary-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        gap: 1rem;
+        padding-bottom: 0.4rem;
+        border-bottom: none;
+    }
+
+    .bv-summary-title {
+        margin: 0;
+    }
+
+    .bv-summary-meta {
+        font-size: 0.8125rem;
+    }
+
+    .bv-list {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 1rem;
+    }
+
+    .bv-row {
+        display: block;
+        padding: 0;
+    }
+
+    .bv-row + .bv-row {
+        border-top: none;
+        border-left: 1px solid rgba(255, 255, 255, 0.12);
+        padding-left: 1rem;
+    }
+
+    .bv-row dd {
+        text-align: left;
+    }
+
+    .bv-description {
+        display: none;
+    }
+
+    .bv-label {
+        font-size: 0.8125rem;
+        color: rgba(255, 255, 255, 0.7);
+    }
+
+    .bv-value {
+        font-size: 1.125rem;
+    }
+}
+
+@media (max-width: 575.98px) {
+    .bv-list {
+        gap: 0.5rem;
+    }
+
+    .bv-row + .bv-row {
+        padding-left: 0.5rem;
+    }
+
+    .bv-value {
+        font-size: 0.9375rem;
+    }
+
+    .bv-per-ton {
+        font-size: 0.75rem;
     }
 }

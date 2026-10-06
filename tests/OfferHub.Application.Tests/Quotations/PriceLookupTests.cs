@@ -145,4 +145,25 @@ public class PriceLookupTests
 
         Assert.Null(await lookup.FindPriceAsync(Request([100], date: _august.AddDays(-1))));
     }
+
+    [Fact]
+    public async Task GetAvailableFractionsAsync_SeveralWasteStreams_OrdersByWasteStreamThenDescription()
+    {
+        var iron = new WasteStream(1, "Jern");
+        var paper = new WasteStream(4, "Pap og papir");
+        var noSegments = new Dictionary<CustomerSegment, decimal>();
+        var priceList = new PriceList(100, "List 100");
+        priceList.PublishVersion(_august,
+        [
+            new FractionPrice("433010", "Avis rotation", 0.6m, 0.5m, noSegments, paper),
+            new FractionPrice("112510", "20-Jern - Til klip", 1.4m, 1.3m, noSegments, iron),
+            new FractionPrice("113210", "10-Jern - Færdig", 1.4m, 1.3m, noSegments, iron),
+        ]);
+        var lookup = new PriceLookup(new FakePriceListRepository(priceList));
+
+        var fractions = await lookup.GetAvailableFractionsAsync([100], _september);
+
+        Assert.Equal(["113210", "112510", "433010"], fractions.Select(f => f.ItemNumber));
+        Assert.Equal(iron, fractions[0].WasteStream);
+    }
 }

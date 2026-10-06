@@ -18,7 +18,18 @@ Solution skeleton exists (structure: see `docs/architecture.md`). Implemented so
 
 - BV calculation in `OfferHub.Domain/Quotations` (`BvCalculator`).
 - Price list model in `OfferHub.Domain/Pricing`, use cases `PriceListAdministration` (Pricing Administrator)
-  and `PriceLookup` (Sales Representative), and an in-memory repository with fictitious sample data.
+  and `PriceLookup` (Sales Representative), and an in-memory repository with sample data.
+- Fraction catalogue: Stena's 718 real fractions (item number, description, waste stream) in
+  `Infrastructure.InMemory/Pricing/FractionCatalogue.cs`, generated from the workbook's "Opdatering 05.24" sheet.
+  The workbook has no price lists, so `SamplePriceLists` estimates prices per waste stream.
+- On a fraction line the sales representative picks the waste stream first, then the fraction (as in Excel).
+- Container suggestion (`Domain/Containers/ContainerAdvisor`): from yearly kg, bulk density and pickup frequency
+  (on demand or fixed). Densities come from Stena's study "Undersøgelse af nøgletal for enkelte fraktioner"
+  (`DensityKeyFigures`, only paper/cardboard, plastic and ØVA); other fractions need a density entered by hand.
+  Assumptions: containers are planned 80 % full; on demand a container should be full at most every other week.
+  Container sizes and Stena's monthly rental cost come from `IContainerTypeRepository`
+  (`Infrastructure.InMemory/Containers/SampleContainerTypes`, curated from "Kapacitet_og_enhed_opdateret");
+  the advisor picks the setup with the lowest monthly rent.
 - Quotation page `/quotations/new` (`NewQuotation.razor`): customer, fraction/transport/container lines,
   prices pre-filled from the price list (adjustable), live BV1/BV2/BV3. State lives in
   `Application/Quotations/QuotationDraft`; the page only binds to it. Not saved yet, no PDF yet.
@@ -61,10 +72,11 @@ Do not "fix" these formulas without agreement from Stena; cell references are no
 - BV calculation is pure domain logic (no I/O); it must stay well under the 2-second requirement.
 - UI must be usable on a tablet (responsive layout, touch-friendly controls).
 
-## Confidentiality
+## Data
 
-Only fictitious data in the repository. Never commit real prices, margins, customers or Excel files
-from Stena. Spreadsheets/CSV are git-ignored except in `samples/` (fictitious only).
+The prototype should be close to reality, so real Stena data (fraction catalogue, prices) may be used in code.
+The GitHub repository must therefore stay private. Stena's workbooks and customer quotations are not committed:
+they live locally in the git-ignored `tidligere tilbud/` folder (e.g. the current quotation workbook).
 
 ## Code style
 

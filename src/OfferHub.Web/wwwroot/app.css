@@ -1,41 +1,382 @@
+/* ==========================================================================
+   Design tokens. Bootstrap is kept for grid and form controls; its variables
+   are overridden here so all components share one restrained palette.
+   ========================================================================== */
+:root {
+    --oh-navy: #0e2233;
+    --oh-navy-2: #17324a;
+    --oh-accent: #1e5f99;
+    --oh-accent-hover: #184f80;
+    --oh-accent-soft: #e8f0f8;
+    --oh-ink: #17212b;
+    --oh-muted: #5d6b78;
+    --oh-subtle: #8a96a3;
+    --oh-bg: #f3f5f7;
+    --oh-surface: #ffffff;
+    --oh-surface-muted: #f7f9fa;
+    --oh-border: #dde2e7;
+    --oh-border-strong: #c5ccd3;
+    --oh-danger: #b42318;
+    --oh-warning-bg: #fff8e6;
+    --oh-warning-border: #f0d48a;
+    --oh-warning-ink: #7a5300;
+    --oh-radius: 8px;
+    --oh-radius-sm: 6px;
+    --oh-shadow: 0 1px 2px rgba(16, 24, 40, 0.05);
+    --oh-font: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Roboto, Arial, sans-serif;
+
+    --bs-body-font-family: var(--oh-font);
+    --bs-body-color: var(--oh-ink);
+    --bs-border-color: var(--oh-border);
+    --bs-border-radius: var(--oh-radius-sm);
+    --bs-primary: var(--oh-accent);
+    --bs-primary-rgb: 30, 95, 153;
+    --bs-link-color: var(--oh-accent);
+    --bs-link-color-rgb: 30, 95, 153;
+    --bs-link-hover-color: var(--oh-accent-hover);
+    --bs-secondary-color: var(--oh-muted);
+    --bs-danger: var(--oh-danger);
+    --bs-danger-rgb: 180, 35, 24;
+}
+
 html, body {
-    font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
-}
-
-a, .btn-link {
-    color: #006bb7;
-}
-
-.btn-primary {
-    color: #fff;
-    background-color: #1b6ec2;
-    border-color: #1861ac;
-}
-
-.btn:focus, .btn:active:focus, .btn-link.nav-link:focus, .form-control:focus, .form-check-input:focus {
-  box-shadow: 0 0 0 0.1rem white, 0 0 0 0.25rem #258cfb;
-}
-
-.content {
-    padding-top: 1.1rem;
+    font-family: var(--oh-font);
+    background-color: var(--oh-bg);
+    color: var(--oh-ink);
+    -webkit-font-smoothing: antialiased;
 }
 
 h1:focus {
     outline: none;
 }
 
-.valid.modified:not([type=checkbox]) {
-    outline: 1px solid #26b050;
+.tabular {
+    font-variant-numeric: tabular-nums;
 }
 
-.invalid {
-    outline: 1px solid #e50000;
+/* ==========================================================================
+   Buttons
+   ========================================================================== */
+.btn {
+    font-weight: 500;
+    border-radius: var(--oh-radius-sm);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
 }
 
-.validation-message {
-    color: #e50000;
+.btn-primary {
+    --bs-btn-bg: var(--oh-accent);
+    --bs-btn-border-color: var(--oh-accent);
+    --bs-btn-hover-bg: var(--oh-accent-hover);
+    --bs-btn-hover-border-color: var(--oh-accent-hover);
+    --bs-btn-active-bg: var(--oh-accent-hover);
+    --bs-btn-active-border-color: var(--oh-accent-hover);
 }
 
+.btn-secondary-outline {
+    --bs-btn-color: var(--oh-ink);
+    --bs-btn-bg: var(--oh-surface);
+    --bs-btn-border-color: var(--oh-border-strong);
+    --bs-btn-hover-color: var(--oh-ink);
+    --bs-btn-hover-bg: var(--oh-surface-muted);
+    --bs-btn-hover-border-color: var(--oh-border-strong);
+    --bs-btn-active-bg: var(--oh-bg);
+    --bs-btn-active-border-color: var(--oh-border-strong);
+}
+
+.btn-ghost-danger {
+    --bs-btn-color: var(--oh-muted);
+    --bs-btn-bg: transparent;
+    --bs-btn-border-color: transparent;
+    --bs-btn-hover-color: var(--oh-danger);
+    --bs-btn-hover-bg: #fdf0ef;
+    --bs-btn-hover-border-color: transparent;
+    --bs-btn-active-color: var(--oh-danger);
+    --bs-btn-active-bg: #fbe2df;
+    --bs-btn-active-border-color: transparent;
+}
+
+.btn:focus-visible,
+.form-control:focus,
+.form-select:focus,
+.form-check-input:focus {
+    border-color: var(--oh-accent);
+    box-shadow: 0 0 0 3px rgba(30, 95, 153, 0.2);
+}
+
+/* ==========================================================================
+   Forms
+   ========================================================================== */
+.form-label {
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--oh-muted);
+    margin-bottom: 0.35rem;
+}
+
+.form-control,
+.form-select {
+    border-color: var(--oh-border-strong);
+    color: var(--oh-ink);
+}
+
+.form-control[readonly] {
+    background-color: var(--oh-surface-muted);
+    color: var(--oh-muted);
+}
+
+.form-control.num {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+.input-group-text {
+    background-color: var(--oh-surface-muted);
+    border-color: var(--oh-border-strong);
+    color: var(--oh-muted);
+    font-size: 0.875rem;
+    min-width: 4.25rem;
+    justify-content: center;
+}
+
+.form-text {
+    color: var(--oh-subtle);
+    font-size: 0.8125rem;
+}
+
+/* Number inputs: no spinner buttons; values are typed, and tablets do not show them anyway. */
+input[type=number]::-webkit-outer-spin-button,
+input[type=number]::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+}
+
+input[type=number] {
+    -moz-appearance: textfield;
+    appearance: textfield;
+}
+
+/* ==========================================================================
+   Page header
+   ========================================================================== */
+.page-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+}
+
+.page-eyebrow {
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--oh-subtle);
+    margin-bottom: 0.25rem;
+}
+
+.page-title {
+    font-size: 1.625rem;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    margin-bottom: 0.25rem;
+}
+
+.page-subtitle {
+    color: var(--oh-muted);
+    margin-bottom: 0;
+    max-width: 60ch;
+}
+
+/* ==========================================================================
+   Panels (sections of a page)
+   ========================================================================== */
+.panel {
+    background: var(--oh-surface);
+    border: 1px solid var(--oh-border);
+    border-radius: var(--oh-radius);
+    box-shadow: var(--oh-shadow);
+}
+
+.panel-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem 1rem;
+    padding: 1rem 1.25rem;
+    border-bottom: 1px solid var(--oh-border);
+}
+
+.panel-title {
+    font-size: 1rem;
+    font-weight: 600;
+    margin: 0;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.panel-description {
+    font-size: 0.875rem;
+    color: var(--oh-muted);
+    margin: 0.15rem 0 0;
+}
+
+.panel-body {
+    padding: 1.25rem;
+}
+
+.count-badge {
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--oh-muted);
+    background: var(--oh-bg);
+    border: 1px solid var(--oh-border);
+    border-radius: 999px;
+    padding: 0 0.5rem;
+    line-height: 1.4rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.empty-state {
+    margin: 1.25rem;
+    padding: 1.25rem;
+    border: 1px dashed var(--oh-border-strong);
+    border-radius: var(--oh-radius-sm);
+    color: var(--oh-subtle);
+    text-align: center;
+    font-size: 0.875rem;
+}
+
+/* A repeated line inside a panel (fraction, transport, container). */
+.line-item {
+    padding: 1rem 1.25rem 1.25rem;
+}
+
+.line-item + .line-item {
+    border-top: 1px solid var(--oh-border);
+}
+
+.line-item-header {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.75rem;
+    min-height: 44px;
+}
+
+.line-item-index {
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--oh-ink);
+}
+
+.line-item-header .btn {
+    margin-left: auto;
+}
+
+/* ==========================================================================
+   Status labels and notices
+   ========================================================================== */
+.status-label {
+    display: inline-flex;
+    align-items: center;
+    font-size: 0.75rem;
+    font-weight: 600;
+    border-radius: 999px;
+    padding: 0.05rem 0.55rem;
+    line-height: 1.25rem;
+}
+
+.status-label-warning {
+    color: var(--oh-warning-ink);
+    background: var(--oh-warning-bg);
+    border: 1px solid var(--oh-warning-border);
+}
+
+.notice {
+    display: flex;
+    gap: 0.6rem;
+    align-items: flex-start;
+    font-size: 0.875rem;
+    border-radius: var(--oh-radius-sm);
+    padding: 0.7rem 0.9rem;
+}
+
+.notice-warning {
+    color: var(--oh-warning-ink);
+    background: var(--oh-warning-bg);
+    border: 1px solid var(--oh-warning-border);
+}
+
+.notice .icon {
+    flex: none;
+    margin-top: 0.1rem;
+}
+
+/* ==========================================================================
+   Toggle chips (multi-select, e.g. price lists)
+   ========================================================================== */
+.chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 44px;
+    padding: 0 0.9rem;
+    border: 1px solid var(--oh-border-strong);
+    border-radius: var(--oh-radius-sm);
+    background: var(--oh-surface);
+    color: var(--oh-ink);
+    font-size: 0.875rem;
+    cursor: pointer;
+    user-select: none;
+    transition: background-color 0.1s, border-color 0.1s;
+}
+
+.chip:hover {
+    background: var(--oh-surface-muted);
+}
+
+.chip-number {
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+.chip-check {
+    display: none;
+}
+
+.btn-check:checked + .chip {
+    border-color: var(--oh-accent);
+    background: var(--oh-accent-soft);
+    color: var(--oh-accent-hover);
+}
+
+.btn-check:checked + .chip .chip-check {
+    display: inline-block;
+}
+
+.btn-check:focus-visible + .chip {
+    box-shadow: 0 0 0 3px rgba(30, 95, 153, 0.2);
+}
+
+/* ==========================================================================
+   Icons
+   ========================================================================== */
+.icon {
+    width: 1rem;
+    height: 1rem;
+    flex: none;
+}
+
+/* ==========================================================================
+   Blazor framework UI
+   ========================================================================== */
 .blazor-error-boundary {
     background: url(data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNTYiIGhlaWdodD0iNDkiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyIgeG1sbnM6eGxpbms9Imh0dHA6Ly93d3cudzMub3JnLzE5OTkveGxpbmsiIG92ZXJmbG93PSJoaWRkZW4iPjxkZWZzPjxjbGlwUGF0aCBpZD0iY2xpcDAiPjxyZWN0IHg9IjIzNSIgeT0iNTEiIHdpZHRoPSI1NiIgaGVpZ2h0PSI0OSIvPjwvY2xpcFBhdGg+PC9kZWZzPjxnIGNsaXAtcGF0aD0idXJsKCNjbGlwMCkiIHRyYW5zZm9ybT0idHJhbnNsYXRlKC0yMzUgLTUxKSI+PHBhdGggZD0iTTI2My41MDYgNTFDMjY0LjcxNyA1MSAyNjUuODEzIDUxLjQ4MzcgMjY2LjYwNiA1Mi4yNjU4TDI2Ny4wNTIgNTIuNzk4NyAyNjcuNTM5IDUzLjYyODMgMjkwLjE4NSA5Mi4xODMxIDI5MC41NDUgOTIuNzk1IDI5MC42NTYgOTIuOTk2QzI5MC44NzcgOTMuNTEzIDI5MSA5NC4wODE1IDI5MSA5NC42NzgyIDI5MSA5Ny4wNjUxIDI4OS4wMzggOTkgMjg2LjYxNyA5OUwyNDAuMzgzIDk5QzIzNy45NjMgOTkgMjM2IDk3LjA2NTEgMjM2IDk0LjY3ODIgMjM2IDk0LjM3OTkgMjM2LjAzMSA5NC4wODg2IDIzNi4wODkgOTMuODA3MkwyMzYuMzM4IDkzLjAxNjIgMjM2Ljg1OCA5Mi4xMzE0IDI1OS40NzMgNTMuNjI5NCAyNTkuOTYxIDUyLjc5ODUgMjYwLjQwNyA1Mi4yNjU4QzI2MS4yIDUxLjQ4MzcgMjYyLjI5NiA1MSAyNjMuNTA2IDUxWk0yNjMuNTg2IDY2LjAxODNDMjYwLjczNyA2Ni4wMTgzIDI1OS4zMTMgNjcuMTI0NSAyNTkuMzEzIDY5LjMzNyAyNTkuMzEzIDY5LjYxMDIgMjU5LjMzMiA2OS44NjA4IDI1OS4zNzEgNzAuMDg4N0wyNjEuNzk1IDg0LjAxNjEgMjY1LjM4IDg0LjAxNjEgMjY3LjgyMSA2OS43NDc1QzI2Ny44NiA2OS43MzA5IDI2Ny44NzkgNjkuNTg3NyAyNjcuODc5IDY5LjMxNzkgMjY3Ljg3OSA2Ny4xMTgyIDI2Ni40NDggNjYuMDE4MyAyNjMuNTg2IDY2LjAxODNaTTI2My41NzYgODYuMDU0N0MyNjEuMDQ5IDg2LjA1NDcgMjU5Ljc4NiA4Ny4zMDA1IDI1OS43ODYgODkuNzkyMSAyNTkuNzg2IDkyLjI4MzcgMjYxLjA0OSA5My41Mjk1IDI2My41NzYgOTMuNTI5NSAyNjYuMTE2IDkzLjUyOTUgMjY3LjM4NyA5Mi4yODM3IDI2Ny4zODcgODkuNzkyMSAyNjcuMzg3IDg3LjMwMDUgMjY2LjExNiA4Ni4wNTQ3IDI2My41NzYgODYuMDU0N1oiIGZpbGw9IiNGRkU1MDAiIGZpbGwtcnVsZT0iZXZlbm9kZCIvPjwvZz48L3N2Zz4=) no-repeat 1rem/1.8rem, #b32121;
     padding: 1rem 1rem 1rem 3.7rem;
@@ -43,18 +384,5 @@ h1:focus {
 }
 
     .blazor-error-boundary::after {
-        content: "An error has occurred."
+        content: "Der opstod en fejl."
     }
-
-.darker-border-checkbox.form-check-input {
-    border-color: #929292;
-}
-
-.form-floating > .form-control-plaintext::placeholder, .form-floating > .form-control::placeholder {
-    color: var(--bs-secondary-color);
-    text-align: end;
-}
-
-.form-floating > .form-control-plaintext:focus::placeholder, .form-floating > .form-control:focus::placeholder {
-    text-align: start;
-}

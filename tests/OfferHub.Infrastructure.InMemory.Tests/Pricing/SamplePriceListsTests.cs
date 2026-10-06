@@ -35,4 +35,22 @@ public class SamplePriceListsTests
 
         Assert.True(standard.Versions.Count > 1);
     }
+
+    [Fact]
+    public void Create_Always_EveryVersionContainsWholeFractionCatalogueWithWasteStreams()
+    {
+        foreach (var version in SamplePriceLists.Create().SelectMany(p => p.Versions))
+        {
+            Assert.Equal(718, version.Prices.Count);
+            Assert.All(version.Prices, p => Assert.NotNull(p.WasteStream));
+        }
+    }
+
+    [Fact]
+    public void Create_Always_CustomerPricesAreBelowTerminalPrice()
+    {
+        var prices = SamplePriceLists.Create().SelectMany(p => p.Versions).SelectMany(v => v.Prices);
+
+        Assert.All(prices, p => Assert.All(p.CustomerPricesPerKg.Values, c => Assert.True(c < p.TerminalPricePerKg)));
+    }
 }

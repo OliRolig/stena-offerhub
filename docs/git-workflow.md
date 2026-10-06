@@ -83,7 +83,7 @@ git rebase origin/main      # or: git merge origin/main
 - [ ] Branch name and PR title reference the Jira issue
 - [ ] `dotnet build` and `dotnet test` pass
 - [ ] Architecture rules in `CLAUDE.md` respected (e.g. Domain does not reference Infrastructure)
-- [ ] Only fictitious data
+- [ ] No Stena workbooks or customer quotations committed
 - [ ] Reviewed and approved by the other developer
 
 ## Branching strategy

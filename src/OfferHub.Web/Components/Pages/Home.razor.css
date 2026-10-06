@@ -1,0 +1,50 @@
+.home-steps {
+    counter-reset: step;
+    list-style: none;
+    padding: 0;
+    margin: 0 0 1.5rem;
+}
+
+.home-steps li {
+    counter-increment: step;
+    position: relative;
+    padding: 0 0 0.85rem 2.25rem;
+    color: var(--oh-ink);
+}
+
+.home-steps li::before {
+    content: counter(step);
+    position: absolute;
+    left: 0;
+    top: 0.05rem;
+    width: 1.5rem;
+    height: 1.5rem;
+    border-radius: 999px;
+    border: 1px solid var(--oh-border-strong);
+    color: var(--oh-muted);
+    font-size: 0.75rem;
+    font-weight: 600;
+    display: grid;
+    place-items: center;
+}
+
+.home-facts {
+    margin: 0;
+}
+
+.home-facts > div + div {
+    margin-top: 1rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--oh-border);
+}
+
+.home-facts dt {
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--oh-muted);
+    margin-bottom: 0.15rem;
+}
+
+.home-facts dd {
+    margin: 0;
+}

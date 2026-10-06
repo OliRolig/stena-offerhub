@@ -1,3 +1,4 @@
+using OfferHub.Domain.Containers;
 using OfferHub.Domain.Quotations;
 
 namespace OfferHub.Application.Quotations;
@@ -10,6 +11,9 @@ public sealed class FractionDraftLine
 {
     private const string BranchSite = "Branch";
     private const string TerminalSite = "Terminal";
+
+    /// <summary>The waste stream chosen before the fraction, which narrows the list of fractions.</summary>
+    public int? WasteStreamNumber { get; set; }
 
     public string ItemNumber { get; set; } = string.Empty;
 
@@ -36,6 +40,15 @@ public sealed class FractionDraftLine
 
     /// <summary>Internal transport price per ton between branch and terminal, if known.</summary>
     public decimal? InternalTransportPricePerTon { get; set; }
+
+    /// <summary>How often the fraction's containers are emptied.</summary>
+    public PickupFrequency Pickup { get; set; } = PickupFrequency.OnDemand;
+
+    /// <summary>Bulk density used for the container suggestion; pre-filled from a key figure, can be edited.</summary>
+    public decimal? DensityKgPerLiter { get; set; }
+
+    /// <summary>The key figure the density was pre-filled from, or null if there is none for the fraction.</summary>
+    public DensityKeyFigure? DensityKeyFigure { get; private set; }
 
     public bool IsPriceAdjusted =>
         SuggestedCustomerPricePerKg is { } suggested && CustomerPricePerKg != suggested;
@@ -64,6 +77,34 @@ public sealed class FractionDraftLine
             CustomerPricePerKg = suggested;
         }
     }
+
+    /// <summary>
+    /// Removes the selected fraction and its prices, e.g. when another waste stream is chosen.
+    /// Volume and site settings are kept.
+    /// </summary>
+    public void ClearFraction()
+    {
+        ItemNumber = string.Empty;
+        Description = string.Empty;
+        CustomerPricePerKg = 0m;
+        CostPricePerKg = 0m;
+        SuggestedCustomerPricePerKg = null;
+        PriceListVersionId = null;
+        IsPriceMissing = false;
+        DensityKeyFigure = null;
+        DensityKgPerLiter = null;
+    }
+
+    /// <summary>Pre-fills the bulk density from the key figures for the selected fraction.</summary>
+    public void ApplyDensityKeyFigure()
+    {
+        DensityKeyFigure = DensityKeyFigures.Find(WasteStreamNumber, Description);
+        DensityKgPerLiter = DensityKeyFigure?.KgPerLiter;
+    }
+
+    /// <summary>Suggests containers from volume, density and pickup frequency; null until both are known.</summary>
+    public ContainerSuggestion? SuggestContainers(IReadOnlyList<ContainerType> containers) =>
+        ContainerAdvisor.Suggest(AnnualVolumeKg, DensityKgPerLiter, Pickup, containers);
 
     /// <summary>Sets the customer price back to the price list's suggestion.</summary>
     public void ResetToSuggestedPrice()
