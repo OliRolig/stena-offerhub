@@ -10,5 +10,5 @@ OH-
 
 - [ ] `dotnet build` and `dotnet test` pass
 - [ ] Architecture rules in `CLAUDE.md` respected
-- [ ] Only fictitious data
+- [ ] No Stena workbooks or customer quotations committed
 - [ ] Docs/diagrams updated if needed

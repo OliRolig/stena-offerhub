@@ -1,4 +1,5 @@
 using OfferHub.Application.Quotations;
+using OfferHub.Domain.Containers;
 using OfferHub.Domain.Pricing;
 
 namespace OfferHub.Application.Tests.Quotations;
@@ -111,5 +112,71 @@ public class QuotationDraftTests
 
         Assert.Equal(0.6m, line.CustomerPricePerKg);
         Assert.False(line.IsPriceAdjusted);
+    }
+
+    [Fact]
+    public void ClearFraction_LineWithPrice_RemovesFractionAndPricesButKeepsVolume()
+    {
+        var line = new FractionDraftLine { ItemNumber = "F-100", AnnualVolumeKg = 5_000m, WasteStreamNumber = 4 };
+        line.ApplyPrice(Result(customerPrice: 0.6m));
+
+        line.ClearFraction();
+
+        Assert.Equal(string.Empty, line.ItemNumber);
+        Assert.Equal(0m, line.CustomerPricePerKg);
+        Assert.Equal(0m, line.CostPricePerKg);
+        Assert.Null(line.SuggestedCustomerPricePerKg);
+        Assert.Null(line.PriceListVersionId);
+        Assert.Equal(5_000m, line.AnnualVolumeKg);
+        Assert.Equal(4, line.WasteStreamNumber);
+    }
+
+    [Fact]
+    public void ApplyDensityKeyFigure_CardboardFraction_PrefillsDensity()
+    {
+        var line = new FractionDraftLine { WasteStreamNumber = 4, ItemNumber = "436100", Description = "Blandet pap og papir" };
+
+        line.ApplyDensityKeyFigure();
+
+        Assert.Equal(0.03m, line.DensityKgPerLiter);
+        Assert.Equal("Pap", line.DensityKeyFigure?.Name);
+    }
+
+    [Fact]
+    public void AddContainerSuggestion_FractionWithSuggestion_AddsContainerWithRentCostAndEmptyings()
+    {
+        ContainerType[] containers =
+        [
+            new("841460", "1100 L minicontainer", 1_100m, 6, -55.50m),
+            new("846810", "6 m³ midicontainer", 6_000m, 3, -262.55m),
+        ];
+        var draft = new QuotationDraft();
+        var line = new FractionDraftLine
+        {
+            ItemNumber = "436100",
+            Description = "Blandet pap og papir",
+            AnnualVolumeKg = 6_310m,
+            DensityKgPerLiter = 0.03m,
+            Pickup = PickupFrequency.Weekly,
+        };
+
+        Assert.True(draft.AddContainerSuggestion(line, containers));
+
+        var container = Assert.Single(draft.Containers);
+        Assert.Equal(1m, container.Count);
+        Assert.Equal(-262.55m, container.CostPerMonth);
+        Assert.Contains("6 m³ midicontainer", container.Description);
+        Assert.Equal(52m, Assert.Single(draft.Transports).TripsPerYear);
+    }
+
+    [Fact]
+    public void AddContainerSuggestion_UnknownDensity_AddsNothing()
+    {
+        var draft = new QuotationDraft();
+        var line = new FractionDraftLine { ItemNumber = "112510", AnnualVolumeKg = 20_000m };
+
+        Assert.False(draft.AddContainerSuggestion(line, [new("841460", "1100 L minicontainer", 1_100m, 6, -55.50m)]));
+        Assert.Empty(draft.Containers);
+        Assert.Empty(draft.Transports);
     }
 }

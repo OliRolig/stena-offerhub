@@ -3,8 +3,9 @@
 Proof-of-concept quotation tool for Stena Recycling Denmark, developed as a bachelor project
 (Global Business Engineering, software). OfferHub replaces an Excel-based quotation flow.
 
-> **Confidentiality:** This repository must only contain **fictitious** data. Real Stena prices,
-> margins and customer data must never be committed. The GitHub repository must stay **private**.
+> **Data:** The prototype uses real Stena data (e.g. the fraction catalogue) to stay close to reality,
+> so the GitHub repository must stay **private**. Stena's Excel workbooks and customer quotations are
+> not committed; keep them locally in the git-ignored `tidligere tilbud/` folder.
 
 ## Actors
 
@@ -51,7 +52,7 @@ stena-offerhub/
 ├─ tests/               # xUnit test projects
 ├─ docs/                # architecture, git workflow, diagrams for the report
 │  └─ diagrams/         # use case, domain model, activity diagrams (Mermaid)
-├─ samples/             # FICTITIOUS sample data only
+├─ samples/             # sample data files (.xlsx/.csv allowed here)
 ├─ .vscode/             # shared editor tasks, launch config and extension recommendations
 ├─ global.json          # pinned .NET SDK version
 ├─ Directory.Build.props    # shared build settings (nullable, warnings as errors)

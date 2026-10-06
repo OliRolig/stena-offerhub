@@ -1,6 +1,6 @@
 # samples
 
-**Fictitious data only.** This is the only folder where `.xlsx` and `.csv` files may be committed.
+The only folder where `.xlsx` and `.csv` files may be committed, e.g. small test files for an Excel import.
 
-Never place real Stena prices, margins or customer data here, not even temporarily. Keep real
-files outside the repository (or in a git-ignored folder) and reference them via local configuration.
+Stena's own workbooks and customer quotations stay out of the repository: keep them locally in the
+git-ignored `tidligere tilbud/` folder.

@@ -16,7 +16,8 @@ public sealed class FractionPrice
         string description,
         decimal terminalPricePerKg,
         decimal branchPricePerKg,
-        IReadOnlyDictionary<CustomerSegment, decimal> customerPricesPerKg)
+        IReadOnlyDictionary<CustomerSegment, decimal> customerPricesPerKg,
+        WasteStream? wasteStream = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(itemNumber);
         ArgumentException.ThrowIfNullOrWhiteSpace(description);
@@ -28,11 +29,15 @@ public sealed class FractionPrice
         BranchPricePerKg = branchPricePerKg;
         CustomerPricesPerKg = new ReadOnlyDictionary<CustomerSegment, decimal>(
             new Dictionary<CustomerSegment, decimal>(customerPricesPerKg));
+        WasteStream = wasteStream;
     }
 
     public string ItemNumber { get; }
 
     public string Description { get; }
+
+    /// <summary>The waste stream the fraction belongs to, or null if unknown.</summary>
+    public WasteStream? WasteStream { get; }
 
     /// <summary>Stena's price per kg when the material ends up at a terminal; includes production costs.</summary>
     public decimal TerminalPricePerKg { get; }
