@@ -11,7 +11,7 @@ src/
 ├─ OfferHub.Application/              # use cases + ports (repository interfaces)
 │  ├─ Pricing/                        # Pricing Administrator use cases
 │  └─ Quotations/                     # Sales Representative use cases
-├─ OfferHub.Infrastructure.InMemory/  # mock repositories with fictitious data
+├─ OfferHub.Infrastructure.InMemory/  # in-memory repositories with sample data
 └─ OfferHub.Web/                      # Blazor Web App (Interactive Server), composition root
 tests/
 ├─ OfferHub.Domain.Tests/             # xUnit

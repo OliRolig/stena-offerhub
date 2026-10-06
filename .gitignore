@@ -1,8 +1,8 @@
 # =============================================================================
-# CONFIDENTIALITY RULES (read first)
-# Stena prices and margins are trade secrets. This repository must only
-# contain FICTITIOUS data. Real data files are ignored everywhere, except in
-# the explicit samples/ folder, which may only hold fictitious data.
+# DATA RULES (read first)
+# The prototype uses real Stena data (e.g. the fraction catalogue) to simulate
+# reality, so the GitHub repository must stay PRIVATE. Stena's workbooks and
+# customer quotations are still not committed: keep them in "tidligere tilbud/".
 # =============================================================================
 
 # Spreadsheets and data exports
@@ -15,7 +15,10 @@
 # Excel lock files
 ~$*
 
-# Fictitious sample data is allowed
+# Stena's workbooks and previous customer quotations
+tidligere tilbud/
+
+# Sample data files are allowed
 !samples/
 !samples/**/*.xlsx
 !samples/**/*.csv

@@ -3,62 +3,82 @@ using OfferHub.Domain.Pricing;
 namespace OfferHub.Infrastructure.InMemory.Pricing;
 
 /// <summary>
-/// Fictitious price lists for demonstration. All item numbers and prices are made up;
-/// never put real Stena prices here.
+/// Sample price lists covering Stena's full fraction catalogue (<see cref="FractionCatalogue"/>).
 /// </summary>
+/// <remarks>
+/// The quotation workbook has no price lists: the sales representative types the prices by hand.
+/// The prices here are therefore estimated per waste stream (a base price, varied per item number) until
+/// Stena's real price lists are available. Item numbers and descriptions are real.
+/// </remarks>
 public static class SamplePriceLists
 {
     public const int StandardPriceListNumber = 100;
 
+    /// <summary>Waste streams with an estimated terminal price per kg (negative = the customer pays Stena).</summary>
+    private static readonly IReadOnlyDictionary<int, (WasteStream Stream, decimal TerminalPricePerKg)> _wasteStreams =
+        new Dictionary<int, (WasteStream, decimal)>
+        {
+            [1] = (new WasteStream(1, "Jern"), 1.40m),
+            [2] = (new WasteStream(2, "Metaller"), 7.50m),
+            [3] = (new WasteStream(3, "Rustfrit"), 6.00m),
+            [4] = (new WasteStream(4, "Pap og papir"), 0.60m),
+            [5] = (new WasteStream(5, "Plast"), 0.30m),
+            [6] = (new WasteStream(6, "Farligt affald"), -2.50m),
+            [7] = (new WasteStream(7, "ØVA"), -0.90m),
+            [8] = (new WasteStream(8, "Elektronik"), 0.80m),
+            [15] = (new WasteStream(15, "Batterier"), -1.00m),
+        };
+
+    /// <summary>Customer margin per segment on the standard price list, as a share of the terminal price.</summary>
+    private static readonly IReadOnlyDictionary<CustomerSegment, decimal> _standardMargins =
+        new Dictionary<CustomerSegment, decimal>
+        {
+            [CustomerSegment.A] = 0.10m,
+            [CustomerSegment.B] = 0.15m,
+            [CustomerSegment.C] = 0.20m,
+            [CustomerSegment.D] = 0.30m,
+        };
+
     public static IReadOnlyList<PriceList> Create()
     {
-        var standard = new PriceList(StandardPriceListNumber, "Standard price list");
-        standard.PublishVersion(new DateOnly(2026, 8, 1),
-        [
-            Price("F-100", "Cardboard, baled", terminal: 0.80m, branch: 0.70m, a: 0.60m, b: 0.50m, c: 0.40m, d: 0.20m),
-            Price("F-200", "Plastic film, clear", terminal: 1.20m, branch: 1.05m, a: 0.90m, b: 0.75m, c: 0.60m, d: 0.30m),
-            Price("F-300", "Mixed office paper", terminal: 0.60m, branch: 0.50m, a: 0.45m, b: 0.35m, c: 0.25m, d: 0.10m),
-            Price("F-400", "Residual waste for incineration", terminal: -0.70m, branch: -0.75m, a: -0.90m, b: -1.00m, c: -1.10m, d: -1.30m),
-        ]);
-        standard.PublishVersion(new DateOnly(2026, 9, 1),
-        [
-            Price("F-100", "Cardboard, baled", terminal: 0.85m, branch: 0.75m, a: 0.65m, b: 0.55m, c: 0.45m, d: 0.25m),
-            Price("F-200", "Plastic film, clear", terminal: 1.10m, branch: 0.95m, a: 0.80m, b: 0.65m, c: 0.50m, d: 0.25m),
-            Price("F-300", "Mixed office paper", terminal: 0.60m, branch: 0.50m, a: 0.45m, b: 0.35m, c: 0.25m, d: 0.10m),
-            Price("F-400", "Residual waste for incineration", terminal: -0.70m, branch: -0.75m, a: -0.90m, b: -1.00m, c: -1.10m, d: -1.30m),
-        ]);
+        var standard = new PriceList(StandardPriceListNumber, "Standardprisliste");
+        standard.PublishVersion(new DateOnly(2026, 8, 1), CreatePrices(_standardMargins, metalIndex: 1.00m));
+        standard.PublishVersion(new DateOnly(2026, 9, 1), CreatePrices(_standardMargins, metalIndex: 1.05m));
 
-        var smallCustomers = new PriceList(PriceListRules.SmallCustomerPriceListNumber, "Small customers");
-        smallCustomers.PublishVersion(new DateOnly(2026, 1, 1),
-        [
-            FlatPrice("F-100", "Cardboard, baled", terminal: 0.80m, branch: 0.70m, customer: 0.05m),
-            FlatPrice("F-200", "Plastic film, clear", terminal: 1.10m, branch: 0.95m, customer: 0.10m),
-            FlatPrice("F-300", "Mixed office paper", terminal: 0.60m, branch: 0.50m, customer: 0m),
-            FlatPrice("F-400", "Residual waste for incineration", terminal: -0.70m, branch: -0.75m, customer: -1.60m),
-        ]);
+        var smallCustomers = new PriceList(PriceListRules.SmallCustomerPriceListNumber, "Småkunder");
+        smallCustomers.PublishVersion(new DateOnly(2026, 1, 1), CreatePrices(FlatMargin(0.45m), metalIndex: 1.00m));
 
-        var fallback = new PriceList(PriceListRules.DefaultPriceListNumber, "Default (no price agreement)");
-        fallback.PublishVersion(new DateOnly(2026, 1, 1),
-        [
-            FlatPrice("F-100", "Cardboard, baled", terminal: 0.80m, branch: 0.70m, customer: 0.15m),
-            FlatPrice("F-200", "Plastic film, clear", terminal: 1.10m, branch: 0.95m, customer: 0.20m),
-            FlatPrice("F-300", "Mixed office paper", terminal: 0.60m, branch: 0.50m, customer: 0.05m),
-            FlatPrice("F-400", "Residual waste for incineration", terminal: -0.70m, branch: -0.75m, customer: -1.40m),
-        ]);
+        var fallback = new PriceList(PriceListRules.DefaultPriceListNumber, "Sikkerhedsprisliste (ingen prisaftale)");
+        fallback.PublishVersion(new DateOnly(2026, 1, 1), CreatePrices(FlatMargin(0.35m), metalIndex: 1.00m));
 
         return [smallCustomers, standard, fallback];
     }
 
-    private static FractionPrice Price(
-        string itemNumber, string description, decimal terminal, decimal branch, decimal a, decimal b, decimal c, decimal d) =>
-        new(itemNumber, description, terminal, branch, new Dictionary<CustomerSegment, decimal>
+    /// <param name="margins">Customer margin per segment as a share of the terminal price.</param>
+    /// <param name="metalIndex">Factor on metal prices (waste streams 1-3), to simulate a market change between versions.</param>
+    private static IEnumerable<FractionPrice> CreatePrices(IReadOnlyDictionary<CustomerSegment, decimal> margins, decimal metalIndex) =>
+        FractionCatalogue.Entries.Select(entry =>
         {
-            [CustomerSegment.A] = a,
-            [CustomerSegment.B] = b,
-            [CustomerSegment.C] = c,
-            [CustomerSegment.D] = d,
+            var (stream, basePrice) = _wasteStreams[entry.WasteStreamNumber];
+            var index = entry.WasteStreamNumber <= 3 ? metalIndex : 1m;
+            var terminal = Round(basePrice * Variation(entry.ItemNumber) * index);
+            var branch = Round(terminal - (Math.Abs(terminal) * 0.05m) - 0.05m);
+            var customerPrices = margins.ToDictionary(
+                m => m.Key,
+                m => Round(terminal - (Math.Abs(terminal) * m.Value) - 0.05m));
+
+            return new FractionPrice(entry.ItemNumber, entry.Description, terminal, branch, customerPrices, stream);
         });
 
-    private static FractionPrice FlatPrice(string itemNumber, string description, decimal terminal, decimal branch, decimal customer) =>
-        Price(itemNumber, description, terminal, branch, customer, customer, customer, customer);
+    /// <summary>A stable factor between 0.70 and 1.30 per item number, so fractions in a stream differ in price.</summary>
+    private static decimal Variation(string itemNumber)
+    {
+        var hash = itemNumber.Aggregate(17, (h, c) => unchecked((h * 31) + c));
+        return 0.70m + (Math.Abs(hash % 61) / 100m);
+    }
+
+    private static Dictionary<CustomerSegment, decimal> FlatMargin(decimal margin) =>
+        Enum.GetValues<CustomerSegment>().ToDictionary(s => s, _ => margin);
+
+    private static decimal Round(decimal value) => Math.Round(value, 2, MidpointRounding.AwayFromZero);
 }

@@ -5,7 +5,7 @@ namespace OfferHub.Domain.Tests.Quotations;
 public class BvCalculatorTests
 {
     /// <summary>
-    /// The fictitious example filled into the current quotation workbook (two fractions, 90 tons).
+    /// The example filled into the current quotation workbook (two fractions, 90 tons).
     /// The workbook calculates BV1 = 46,400, BV2 = 50,680 and BV3 = 43,480 for it.
     /// </summary>
     private static QuotationLines WorkbookExample() => new()

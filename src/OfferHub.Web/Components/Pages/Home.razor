@@ -2,8 +2,57 @@
 
 <PageTitle>Stena OfferHub</PageTitle>
 
-<h1>Stena OfferHub</h1>
+<header class="page-header">
+    <div>
+        <p class="page-eyebrow">Stena Recycling Danmark</p>
+        <h1 class="page-title">Velkommen til OfferHub</h1>
+        <p class="page-subtitle">
+            Opret tilbud med priser fra den gældende prisliste, og se BV1, BV2 og BV3 mens du justerer priserne.
+        </p>
+    </div>
+</header>
 
-<p>Proof-of-concept quotation tool for Stena Recycling Denmark. All prices are fictitious.</p>
+<div class="row g-4">
+    <div class="col-lg-7">
+        <section class="panel h-100">
+            <div class="panel-header">
+                <div>
+                    <h2 class="panel-title">Nyt tilbud</h2>
+                    <p class="panel-description">Kunde, fraktioner, transport og containere på én side.</p>
+                </div>
+            </div>
+            <div class="panel-body">
+                <ol class="home-steps">
+                    <li>Vælg kundens segment og prislister.</li>
+                    <li>Tilføj fraktioner med årlig mængde. Priserne udfyldes fra prislisten.</li>
+                    <li>Tilføj transport og containere, og juster priserne efter behov.</li>
+                </ol>
+                <a class="btn btn-primary btn-lg" href="quotations/new">
+                    Opret nyt tilbud <Icon Name="IconName.ArrowRight" />
+                </a>
+            </div>
+        </section>
+    </div>
 
-<a class="btn btn-primary btn-lg" href="quotations/new">Opret nyt tilbud</a>
+    <div class="col-lg-5">
+        <section class="panel h-100">
+            <div class="panel-header">
+                <h2 class="panel-title">Om prototypen</h2>
+            </div>
+            <dl class="home-facts panel-body">
+                <div>
+                    <dt>Data</dt>
+                    <dd>Stenas fraktionskatalog med alle affaldsstrømme. Priserne er estimater, indtil de rigtige prislister er indlæst.</dd>
+                </div>
+                <div>
+                    <dt>Beregning</dt>
+                    <dd>BV1–BV3 beregnes som i det nuværende Excel-kalkulationsskema.</dd>
+                </div>
+                <div>
+                    <dt>Ikke med endnu</dt>
+                    <dd>Gem tilbud, PDF og vedligehold af prislister.</dd>
+                </div>
+            </dl>
+        </section>
+    </div>
+</div>

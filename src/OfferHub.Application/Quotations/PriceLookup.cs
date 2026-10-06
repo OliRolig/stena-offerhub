@@ -17,7 +17,8 @@ public sealed class PriceLookup(IPriceListRepository priceLists)
     }
 
     /// <summary>
-    /// The fractions on the price list that applies to the customer on the given date, ordered by description.
+    /// The fractions on the price list that applies to the customer on the given date,
+    /// ordered by waste stream and then description.
     /// </summary>
     public async Task<IReadOnlyList<FractionOption>> GetAvailableFractionsAsync(
         IReadOnlyCollection<int> assignedPriceListNumbers,
@@ -33,8 +34,9 @@ public sealed class PriceLookup(IPriceListRepository priceLists)
         }
 
         return [.. version.Prices
-            .OrderBy(p => p.Description, StringComparer.CurrentCulture)
-            .Select(p => new FractionOption(p.ItemNumber, p.Description))];
+            .OrderBy(p => p.WasteStream?.Number ?? int.MaxValue)
+            .ThenBy(p => p.Description, StringComparer.CurrentCulture)
+            .Select(p => new FractionOption(p.ItemNumber, p.Description, p.WasteStream))];
     }
 
     /// <summary>
