@@ -28,11 +28,25 @@ Solution skeleton exists (structure: see `docs/architecture.md`). Implemented so
   (`DensityKeyFigures`, only paper/cardboard, plastic and ØVA); other fractions need a density entered by hand.
   Assumptions: containers are planned 80 % full; on demand a container should be full at most every other week.
   Container sizes and Stena's monthly rental cost come from `IContainerTypeRepository`
-  (`Infrastructure.InMemory/Containers/SampleContainerTypes`, curated from "Kapacitet_og_enhed_opdateret");
-  the advisor picks the setup with the lowest monthly rent.
-- Quotation page `/quotations/new` (`NewQuotation.razor`): customer, fraction/transport/container lines,
-  prices pre-filled from the price list (adjustable), live BV1/BV2/BV3. State lives in
-  `Application/Quotations/QuotationDraft`; the page only binds to it. Not saved yet, no PDF yet.
+  (`Infrastructure.InMemory/Containers/SampleContainerTypes`, curated from "Kapacitet_og_enhed_opdateret").
+  Setups are ranked on yearly rent + emptyings (trip price from the tariff for the line's distance/zone; cheapest
+  variant while unknown); sizes without an emptying service are left out, and the top 3 are shown. Weight limits
+  are assumptions (mini 0.4 kg/L per EN 840, maxi 10 t, midi none). The sales rep limits sizes by room at the
+  customer ("Plads til"). Size class is set per container: Stena's 16 m³ midi is larger than its 15 m³ maxi.
+- Quotation page `/quotations/new` (`NewQuotation.razor`): customer with pickup address, and fraction lines
+  that each hold their own container and transport (wish from Stena, Oct 2026), prices pre-filled
+  (adjustable), live BV1/BV2/BV3. State lives in `Application/Quotations/QuotationDraft`; the page only binds
+  to it. Not saved yet, no PDF yet.
+- Transport (`Domain/Transport/TransportTariff`): category → service as in the workbook; the item number
+  follows from the distance band ("- 40 Km") or the postal-code zone ("Zoner liftbiler"/"Zoner k-bil").
+  Catalogue and zones are generated from the workbook; prices in `SampleTransportTariff` are estimates.
+- Branches (`Infrastructure.InMemory/Sites/SampleBranches`, from stenarecycling.com). Two ports in
+  `Application/Maps`: `IAddressSearch` and `IRouteDistanceService`, chosen by `Maps:*` in `appsettings.json`
+  (keys in user secrets). Defaults are free: `Infrastructure.Adressevaelger` (Klimadatastyrelsen; replaces DAWA,
+  which closed in 2026; positions come in EPSG:25832 and are converted by `GeoPoint.FromUtm`) and
+  `Infrastructure.OpenRouteService`. `Infrastructure.GoogleMaps` is the paid alternative. Without a route
+  service `BranchFinder` estimates distances (straight line x 1.3).
+  Assumption: distance bands use the one-way distance from the pickup address to the receiving branch.
 - UI text is Danish (end users are Danish sales representatives); code stays English.
 
 ## Price list rules
