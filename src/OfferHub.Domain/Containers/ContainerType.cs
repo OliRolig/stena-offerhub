@@ -8,4 +8,13 @@ namespace OfferHub.Domain.Containers;
 /// <param name="CostPerMonth">
 /// Stena's rental cost per container per month, negative as in the quotation workbook.
 /// </param>
-public sealed record ContainerType(string ItemNumber, string Name, decimal CapacityLiters, int MaxUnits, decimal CostPerMonth);
+/// <param name="MaxLoadKg">The most weight one container may hold, or null if there is no known limit.</param>
+/// <param name="SizeClass">Mini, midi or maxi; when null it is derived from the capacity.</param>
+public sealed record ContainerType(
+    string ItemNumber,
+    string Name,
+    decimal CapacityLiters,
+    int MaxUnits,
+    decimal CostPerMonth,
+    decimal? MaxLoadKg = null,
+    ContainerSizeClass? SizeClass = null);

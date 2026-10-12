@@ -74,6 +74,13 @@ public class ContainerAdvisorTests
         Assert.Equal("844600", suggestion.Container.ItemNumber);
         Assert.True(suggestion.Count * suggestion.Container.CapacityLiters * ContainerAdvisor.UsableShare
             >= suggestion.AnnualVolumeLiters / 13);
+        Assert.False(suggestion.IsWithinLimits);
+    }
+
+    [Fact]
+    public void Suggest_SetupFits_IsWithinLimits()
+    {
+        Assert.True(ContainerAdvisor.Suggest(CardboardKg, CardboardDensity, PickupFrequency.Weekly, _containers)?.IsWithinLimits);
     }
 
     [Theory]
@@ -89,5 +96,75 @@ public class ContainerAdvisorTests
     public void Suggest_NoContainers_ReturnsNull()
     {
         Assert.Null(ContainerAdvisor.Suggest(CardboardKg, CardboardDensity, PickupFrequency.Weekly, []));
+    }
+
+    [Fact]
+    public void Suggest_CheapTrips_KeepsLowRentContainer()
+    {
+        // 66,667 L a year on demand: 6 m³ is full 14 times, 10 m³ 9 times, 22 m³ 4 times.
+        var suggestion = ContainerAdvisor.Suggest(2_000m, CardboardDensity, PickupFrequency.OnDemand, _containers, _ => 100m);
+
+        // 6 m³: 3,150.60 rent + 1,400 trips beats 10 m³ (4,215.36 + 900) and 22 m³ (4,845.48 + 400).
+        Assert.Equal("846810", suggestion?.Container.ItemNumber);
+        Assert.Equal(3_150.60m + 1_400m, suggestion?.AnnualTotalCost);
+    }
+
+    [Fact]
+    public void Suggest_ExpensiveTrips_PrefersFewerEmptyings()
+    {
+        var suggestion = ContainerAdvisor.Suggest(2_000m, CardboardDensity, PickupFrequency.OnDemand, _containers, _ => 1_000m);
+
+        // 22 m³: 4,845.48 rent + 4 x 1,000 is cheapest in total, although its rent is the highest.
+        Assert.Equal("844600", suggestion?.Container.ItemNumber);
+        Assert.Equal(4, suggestion?.EmptyingsPerYear);
+    }
+
+    [Fact]
+    public void Rank_SizeWithoutEmptyingCost_IsLeftOut()
+    {
+        var ranked = ContainerAdvisor.Rank(2_000m, CardboardDensity, PickupFrequency.OnDemand, _containers,
+            c => c.CapacityLiters == 6_000m ? null : 100m);
+
+        Assert.DoesNotContain(ranked, s => s.Container.ItemNumber == "846810");
+        Assert.Equal("846830", ranked[0].Container.ItemNumber);
+    }
+
+    [Fact]
+    public void Rank_SeveralFit_IsOrderedByTotalCost()
+    {
+        var ranked = ContainerAdvisor.Rank(2_000m, CardboardDensity, PickupFrequency.OnDemand, _containers, _ => 100m);
+
+        Assert.Equal(["846810", "846830", "844600"], ranked.Select(s => s.Container.ItemNumber));
+        Assert.True(ranked.Zip(ranked.Skip(1)).All(p => p.First.AnnualTotalCost <= p.Second.AnnualTotalCost));
+    }
+
+    [Fact]
+    public void Suggest_HeavyFraction_SkipsContainersOverTheirWeightLimit()
+    {
+        // 1,250 L a year at 0.8 kg/L: a full 1100 L would weigh about 500 kg, more than its 440 kg limit.
+        IReadOnlyList<ContainerType> containers =
+        [
+            new("840585", "660 L minicontainer", 660m, 6, -66.54m, MaxLoadKg: 264m),
+            new("841460", "1100 L minicontainer", 1_100m, 6, -55.50m, MaxLoadKg: 440m),
+            new("844600", "22 m³ maxicontainer", 22_000m, 3, -403.79m, MaxLoadKg: 10_000m),
+        ];
+
+        var suggestion = ContainerAdvisor.Suggest(1_000m, 0.8m, PickupFrequency.OnDemand, containers, _ => 100m);
+
+        Assert.Equal("844600", suggestion?.Container.ItemNumber);
+    }
+
+    [Fact]
+    public void Suggest_LightFraction_UsesMinicontainerWithinWeightLimit()
+    {
+        IReadOnlyList<ContainerType> containers =
+        [
+            new("841460", "1100 L minicontainer", 1_100m, 6, -55.50m, MaxLoadKg: 440m),
+            new("844600", "22 m³ maxicontainer", 22_000m, 3, -403.79m, MaxLoadKg: 10_000m),
+        ];
+
+        var suggestion = ContainerAdvisor.Suggest(100m, CardboardDensity, PickupFrequency.OnDemand, containers, _ => 100m);
+
+        Assert.Equal("841460", suggestion?.Container.ItemNumber);
     }
 }

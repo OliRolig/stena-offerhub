@@ -39,8 +39,8 @@
     font-size: 0.9375rem;
 }
 
-/* Container suggestion inside a fraction line. */
-.container-advice {
+/* Container and transport parts of a fraction line. */
+.sub-section {
     margin-top: 1rem;
     padding: 1rem;
     background: var(--oh-surface-muted);
@@ -48,21 +48,65 @@
     border-radius: var(--oh-radius-sm);
 }
 
-.container-advice-title {
+.sub-section-title {
     font-size: 0.8125rem;
     font-weight: 600;
     margin: 0 0 0.75rem;
 }
 
-.advice-result {
+.selected-item {
+    margin: 1rem 0 0.75rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--oh-border);
+    font-size: 0.875rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+.advice-list {
+    margin: 1rem 0;
+    padding: 1rem 0;
+    border-top: 1px solid var(--oh-border);
+    border-bottom: 1px solid var(--oh-border);
+}
+
+.advice-heading {
+    font-size: 0.8125rem;
+    font-weight: 600;
+    margin-bottom: 0.5rem;
+}
+
+.advice-estimate {
+    font-weight: 400;
+    color: var(--oh-muted);
+}
+
+.advice-option {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     gap: 0.75rem;
-    margin-top: 1rem;
-    padding-top: 1rem;
-    border-top: 1px solid var(--oh-border);
+    padding: 0.75rem;
+    border: 1px solid var(--oh-border);
+    border-radius: var(--oh-radius-sm);
+    background: var(--oh-surface);
+}
+
+.advice-option + .advice-option {
+    margin-top: 0.5rem;
+}
+
+.advice-option-best {
+    border-color: var(--oh-accent);
+    box-shadow: inset 3px 0 0 var(--oh-accent);
+}
+
+.advice-main .status-label {
+    margin-left: 0.5rem;
+    vertical-align: middle;
+    background: var(--oh-accent-soft);
+    color: var(--oh-accent);
 }
 
 .advice-main {

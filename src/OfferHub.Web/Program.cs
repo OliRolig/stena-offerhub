@@ -1,5 +1,9 @@
 using OfferHub.Application;
+using OfferHub.Application.Maps;
+using OfferHub.Infrastructure.Adressevaelger;
+using OfferHub.Infrastructure.GoogleMaps;
 using OfferHub.Infrastructure.InMemory;
+using OfferHub.Infrastructure.OpenRouteService;
 using OfferHub.Web.Components;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -18,6 +22,51 @@ switch (dataSource)
         break;
     default:
         throw new InvalidOperationException($"Unknown DataSource '{dataSource}' in appsettings.json.");
+}
+
+// Address search and driving distances, selected by "Maps" in appsettings.json. Keys are kept outside the
+// repository (user secrets, see README). Without a key the feature is off: the address is typed by hand, and
+// distances are estimated from the straight line.
+var addressSearch = builder.Configuration["Maps:AddressSearch"];
+var addressSearchKey = addressSearch switch
+{
+    "Adressevaelger" => builder.Configuration["Adressevaelger:Token"],
+    "GoogleMaps" => builder.Configuration["GoogleMaps:ApiKey"],
+    "None" or null => null,
+    _ => throw new InvalidOperationException($"Unknown Maps:AddressSearch '{addressSearch}' in appsettings.json."),
+};
+switch (addressSearch)
+{
+    case "Adressevaelger" when !string.IsNullOrWhiteSpace(addressSearchKey):
+        builder.Services.AddAdressevaelger(addressSearchKey);
+        break;
+    case "GoogleMaps" when !string.IsNullOrWhiteSpace(addressSearchKey):
+        builder.Services.AddGoogleMapsAddressSearch(addressSearchKey);
+        break;
+    default:
+        builder.Services.AddSingleton<IAddressSearch, UnavailableAddressSearch>();
+        break;
+}
+
+var routes = builder.Configuration["Maps:Routes"];
+var routesKey = routes switch
+{
+    "OpenRouteService" => builder.Configuration["OpenRouteService:ApiKey"],
+    "GoogleMaps" => builder.Configuration["GoogleMaps:ApiKey"],
+    "None" or null => null,
+    _ => throw new InvalidOperationException($"Unknown Maps:Routes '{routes}' in appsettings.json."),
+};
+switch (routes)
+{
+    case "OpenRouteService" when !string.IsNullOrWhiteSpace(routesKey):
+        builder.Services.AddOpenRouteService(routesKey);
+        break;
+    case "GoogleMaps" when !string.IsNullOrWhiteSpace(routesKey):
+        builder.Services.AddGoogleMapsRoutes(routesKey);
+        break;
+    default:
+        builder.Services.AddSingleton<IRouteDistanceService, UnavailableRouteDistanceService>();
+        break;
 }
 
 var app = builder.Build();

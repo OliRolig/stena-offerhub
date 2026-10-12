@@ -2,11 +2,15 @@
 
   <PropertyGroup>
     <BlazorDisableThrowNavigationException>true</BlazorDisableThrowNavigationException>
+    <UserSecretsId>offerhub-web-5c1e2a7b</UserSecretsId>
   </PropertyGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\OfferHub.Application\OfferHub.Application.csproj" />
     <ProjectReference Include="..\OfferHub.Infrastructure.InMemory\OfferHub.Infrastructure.InMemory.csproj" />
+    <ProjectReference Include="..\OfferHub.Infrastructure.Adressevaelger\OfferHub.Infrastructure.Adressevaelger.csproj" />
+    <ProjectReference Include="..\OfferHub.Infrastructure.GoogleMaps\OfferHub.Infrastructure.GoogleMaps.csproj" />
+    <ProjectReference Include="..\OfferHub.Infrastructure.OpenRouteService\OfferHub.Infrastructure.OpenRouteService.csproj" />
   </ItemGroup>
 
 </Project>

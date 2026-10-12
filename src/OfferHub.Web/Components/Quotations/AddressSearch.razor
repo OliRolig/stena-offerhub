@@ -1,0 +1,121 @@
+@using OfferHub.Application.Maps
+@implements IDisposable
+@inject IAddressSearch Addresses
+
+<div class="address-search">
+    <input id="@Id" class="form-control" autocomplete="off" placeholder="@(Addresses.IsAvailable ? "Søg adresse, fx Plutovej 3, 8500" : "Vej, nr., postnr. og by")"
+           value="@Value" @oninput="OnInputAsync" @onkeydown="OnKeyDown"
+           role="combobox" aria-autocomplete="list" aria-expanded="@(_suggestions.Count > 0)" aria-controls="@($"{Id}-list")" />
+
+    @if (_suggestions.Count > 0)
+    {
+        <ul id="@($"{Id}-list")" class="address-suggestions" role="listbox">
+            @foreach (var suggestion in _suggestions)
+            {
+                <li role="option" aria-selected="false">
+                    <button type="button" class="address-suggestion" @onclick="() => SelectAsync(suggestion)">@suggestion.Text</button>
+                </li>
+            }
+        </ul>
+    }
+
+    @if (_isResolving)
+    {
+        <div class="form-text">Henter adresse og afstande …</div>
+    }
+</div>
+
+@code {
+    private const int DebounceMilliseconds = 300;
+    private const int MinimumInputLength = 3;
+
+    private IReadOnlyList<AddressSuggestion> _suggestions = [];
+    private CancellationTokenSource? _searchCancellation;
+    private string _sessionToken = NewSessionToken();
+    private bool _isResolving;
+
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    [Parameter]
+    public string Value { get; set; } = string.Empty;
+
+    [Parameter]
+    public EventCallback<string> ValueChanged { get; set; }
+
+    /// <summary>Raised when an address from the map service has been chosen and resolved.</summary>
+    [Parameter]
+    public EventCallback<ResolvedAddress> OnAddressSelected { get; set; }
+
+    private async Task OnInputAsync(ChangeEventArgs e)
+    {
+        Value = e.Value?.ToString() ?? string.Empty;
+        await ValueChanged.InvokeAsync(Value);
+
+        if (!Addresses.IsAvailable)
+        {
+            return;
+        }
+
+        _searchCancellation?.Cancel();
+        _searchCancellation?.Dispose();
+        _searchCancellation = new CancellationTokenSource();
+        var token = _searchCancellation.Token;
+
+        if (Value.Trim().Length < MinimumInputLength)
+        {
+            _suggestions = [];
+            return;
+        }
+
+        try
+        {
+            // Wait until the user pauses typing, so not every keystroke is a request.
+            await Task.Delay(DebounceMilliseconds, token);
+            _suggestions = await Addresses.SearchAddressesAsync(Value, _sessionToken, token);
+        }
+        catch (OperationCanceledException)
+        {
+            // A newer search replaced this one.
+        }
+    }
+
+    private void OnKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Escape")
+        {
+            _suggestions = [];
+        }
+    }
+
+    private async Task SelectAsync(AddressSuggestion suggestion)
+    {
+        _suggestions = [];
+        Value = suggestion.Text;
+        await ValueChanged.InvokeAsync(Value);
+
+        _isResolving = true;
+        try
+        {
+            if (await Addresses.ResolveAddressAsync(suggestion.Id, _sessionToken, CancellationToken.None) is { } address)
+            {
+                Value = address.FormattedAddress;
+                await OnAddressSelected.InvokeAsync(address);
+            }
+        }
+        finally
+        {
+            _isResolving = false;
+            // A search session (used by Google Places) ends when an address is resolved.
+            _sessionToken = NewSessionToken();
+        }
+    }
+
+    private static string NewSessionToken() => Guid.NewGuid().ToString();
+
+    public void Dispose()
+    {
+        _searchCancellation?.Cancel();
+        _searchCancellation?.Dispose();
+    }
+}
