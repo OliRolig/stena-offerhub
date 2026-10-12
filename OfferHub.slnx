@@ -3,11 +3,17 @@
     <Project Path="src/OfferHub.Domain/OfferHub.Domain.csproj" />
     <Project Path="src/OfferHub.Application/OfferHub.Application.csproj" />
     <Project Path="src/OfferHub.Infrastructure.InMemory/OfferHub.Infrastructure.InMemory.csproj" />
+    <Project Path="src/OfferHub.Infrastructure.Adressevaelger/OfferHub.Infrastructure.Adressevaelger.csproj" />
+    <Project Path="src/OfferHub.Infrastructure.GoogleMaps/OfferHub.Infrastructure.GoogleMaps.csproj" />
+    <Project Path="src/OfferHub.Infrastructure.OpenRouteService/OfferHub.Infrastructure.OpenRouteService.csproj" />
     <Project Path="src/OfferHub.Web/OfferHub.Web.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/OfferHub.Domain.Tests/OfferHub.Domain.Tests.csproj" />
     <Project Path="tests/OfferHub.Application.Tests/OfferHub.Application.Tests.csproj" />
     <Project Path="tests/OfferHub.Infrastructure.InMemory.Tests/OfferHub.Infrastructure.InMemory.Tests.csproj" />
+    <Project Path="tests/OfferHub.Infrastructure.Adressevaelger.Tests/OfferHub.Infrastructure.Adressevaelger.Tests.csproj" />
+    <Project Path="tests/OfferHub.Infrastructure.GoogleMaps.Tests/OfferHub.Infrastructure.GoogleMaps.Tests.csproj" />
+    <Project Path="tests/OfferHub.Infrastructure.OpenRouteService.Tests/OfferHub.Infrastructure.OpenRouteService.Tests.csproj" />
   </Folder>
 </Solution>

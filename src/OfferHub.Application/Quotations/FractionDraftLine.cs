@@ -1,5 +1,6 @@
 using OfferHub.Domain.Containers;
 using OfferHub.Domain.Quotations;
+using OfferHub.Domain.Transport;
 
 namespace OfferHub.Application.Quotations;
 
@@ -49,6 +50,18 @@ public sealed class FractionDraftLine
 
     /// <summary>The key figure the density was pre-filled from, or null if there is none for the fraction.</summary>
     public DensityKeyFigure? DensityKeyFigure { get; private set; }
+
+    /// <summary>The largest containers there is room for at the customer; limits the container suggestions.</summary>
+    public ContainerSizeClass LargestContainerSize { get; set; } = ContainerSizeClass.Maxi;
+
+    /// <summary>The containers placed at the customer for this fraction.</summary>
+    public ContainerDraftLine Container { get; } = new();
+
+    /// <summary>The transport of this fraction to the receiving branch.</summary>
+    public TransportDraftLine Transport { get; } = new();
+
+    /// <summary>Code of the branch receiving the fraction; the nearest branch by default.</summary>
+    public string? ReceivingBranchCode { get; set; }
 
     public bool IsPriceAdjusted =>
         SuggestedCustomerPricePerKg is { } suggested && CustomerPricePerKg != suggested;
@@ -102,9 +115,72 @@ public sealed class FractionDraftLine
         DensityKgPerLiter = DensityKeyFigure?.KgPerLiter;
     }
 
-    /// <summary>Suggests containers from volume, density and pickup frequency; null until both are known.</summary>
-    public ContainerSuggestion? SuggestContainers(IReadOnlyList<ContainerType> containers) =>
-        ContainerAdvisor.Suggest(AnnualVolumeKg, DensityKgPerLiter, Pickup, containers);
+    /// <summary>
+    /// Container setups for the fraction, cheapest per year (rent plus emptyings) first; empty until volume and
+    /// density are known. Sizes without a standard emptying service are left out.
+    /// </summary>
+    /// <remarks>
+    /// The emptying cost uses this line's distance and the pickup address' zone. While they are unknown, the
+    /// cheapest variant of the service is used, so the comparison is an estimate (<see cref="IsEmptyingCostEstimated"/>).
+    /// </remarks>
+    public IReadOnlyList<ContainerSuggestion> SuggestContainers(
+        IReadOnlyList<ContainerType> containers, TransportTariff tariff, int? postalCode)
+    {
+        ArgumentNullException.ThrowIfNull(containers);
+        ArgumentNullException.ThrowIfNull(tariff);
+
+        var roomFor = containers.Where(c => c.GetSizeClass() <= LargestContainerSize).ToList();
+        return ContainerAdvisor.Rank(AnnualVolumeKg, DensityKgPerLiter, Pickup, roomFor, EmptyingCost);
+
+        decimal? EmptyingCost(ContainerType container)
+        {
+            if (TransportAdvisor.Suggest(container, tariff) is not { } transport)
+            {
+                return null;
+            }
+
+            var zone = postalCode is { } code ? tariff.FindZone(transport.Category, code) : null;
+            var service = tariff.Select(transport.Category, transport.ServiceName, Transport.DistanceKm, zone)
+                ?? tariff.GetVariants(transport.Category, transport.ServiceName).MinBy(v => Math.Abs(v.CostPricePerTrip));
+            return service is null ? null : Math.Abs(service.CostPricePerTrip);
+        }
+    }
+
+    /// <summary>True while the container comparison uses estimated emptying prices (no distance or postal code yet).</summary>
+    public bool IsEmptyingCostEstimated(int? postalCode) => Transport.DistanceKm is null || postalCode is null;
+
+    /// <summary>
+    /// Uses a container suggestion: selects the container size, count and the vehicle that empties it, and sets the
+    /// trips per year to the expected emptyings.
+    /// </summary>
+    public void ApplyContainerSuggestion(ContainerSuggestion suggestion, TransportTariff tariff, int? postalCode)
+    {
+        ArgumentNullException.ThrowIfNull(suggestion);
+
+        SelectContainerType(suggestion.Container, tariff, postalCode);
+        Container.Count = suggestion.Count;
+        // Every container is emptied at every emptying, as in the comparison.
+        Transport.TripsPerYear = suggestion.EmptyingsPerYear * suggestion.Count;
+    }
+
+    /// <summary>
+    /// Selects the container and the vehicle that empties it (<see cref="TransportAdvisor"/>). Without a suggestion,
+    /// an earlier automatic choice is removed, but a transport the sales representative chose is kept.
+    /// </summary>
+    public void SelectContainerType(ContainerType? type, TransportTariff tariff, int? postalCode)
+    {
+        ArgumentNullException.ThrowIfNull(tariff);
+
+        Container.SelectType(type);
+        if (type is not null && TransportAdvisor.Suggest(type, tariff) is { } transport)
+        {
+            Transport.ApplySuggestion(transport, tariff, postalCode);
+        }
+        else if (Transport.SuggestionReason is not null)
+        {
+            Transport.SelectCategory(null, tariff, postalCode);
+        }
+    }
 
     /// <summary>Sets the customer price back to the price list's suggestion.</summary>
     public void ResetToSuggestedPrice()
