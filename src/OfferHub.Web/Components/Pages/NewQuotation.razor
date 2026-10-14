@@ -24,13 +24,13 @@
     <div>
         <p class="page-eyebrow">Tilbud</p>
         <h1 class="page-title">Nyt tilbud</h1>
-        <p class="page-subtitle">Priserne hentes fra den gældende prisliste og kan justeres. BV opdateres, mens du skriver.</p>
+        <p class="page-subtitle">Priserne er de seneste fra Stenas prislister og kan justeres. BV opdateres, mens du skriver.</p>
     </div>
 </header>
 
 <div class="row g-4 quotation-page">
     <div class="col-xl-4 order-last bv-summary-col">
-        <BvSummary Result="_result" PriceListNumber="_draft.ApplicablePriceListNumber" />
+        <BvSummary Result="_result" />
     </div>
 
     <div class="col-xl-8">
@@ -38,7 +38,7 @@
             <div class="panel-header">
                 <div>
                     <h2 class="panel-title">Kunde</h2>
-                    <p class="panel-description">Segment, beregningsgrundlag og prislister bestemmer de foreslåede priser. Adressen bestemmer filial og afstand.</p>
+                    <p class="panel-description">Beregningsgrundlaget bestemmer kostprisen. Adressen bestemmer filial og afstand.</p>
                 </div>
             </div>
             <div class="panel-body">
@@ -88,26 +88,6 @@
                     <div class="col-md-6">
                         <label class="form-label" for="date">Tilbudsdato</label>
                         <input id="date" type="date" class="form-control" @bind="_draft.QuotationDate" @bind:after="OnPricingInputChangedAsync" />
-                    </div>
-                    <div class="col-12">
-                        <span class="form-label d-block">Prislister på kunden</span>
-                        <div class="d-flex flex-wrap gap-2">
-                            @foreach (var option in _priceListOptions)
-                            {
-                                var id = $"price-list-{option.Number}";
-                                <input type="checkbox" class="btn-check" id="@id" autocomplete="off"
-                                       checked="@_draft.AssignedPriceListNumbers.Contains(option.Number)"
-                                       @onchange="e => TogglePriceListAsync(option.Number, e.Value is true)" />
-                                <label class="chip" for="@id">
-                                    <Icon Name="IconName.Check" Class="chip-check" />
-                                    <span class="chip-number">@option.Number</span>
-                                    <span>@option.Name</span>
-                                </label>
-                            }
-                        </div>
-                        <div class="form-text mt-2">
-                            Den laveste prisliste gælder. Uden prisliste bruges @PriceListRules.DefaultPriceListNumber.
-                        </div>
                     </div>
                 </div>
             </div>
@@ -186,14 +166,14 @@
                                 <span class="input-group-text">kr./kg</span>
                                 @if (line.IsPriceAdjusted)
                                 {
-                                    <button type="button" class="btn btn-secondary-outline" title="Brug prislistens pris" aria-label="Nulstil til prislistens pris" @onclick="() => ResetPrice(line)">
+                                    <button type="button" class="btn btn-secondary-outline" title="Brug seneste pris" aria-label="Nulstil til seneste pris" @onclick="() => ResetPrice(line)">
                                         <Icon Name="IconName.Reset" />
                                     </button>
                                 }
                             </div>
                             @if (line.SuggestedCustomerPricePerKg is { } suggested)
                             {
-                                <div class="form-text">Prisliste: @DisplayFormat.Number(suggested, 2) kr./kg</div>
+                                <div class="form-text">Seneste pris: @DisplayFormat.Number(suggested, 2) kr./kg</div>
                             }
                         </div>
                         <div class="col-sm-6 col-md-4">
@@ -227,7 +207,7 @@
                     {
                         <div class="notice notice-warning mt-3">
                             <Icon Name="IconName.Alert" />
-                            <span>Prisliste @_draft.ApplicablePriceListNumber har ingen pris for denne fraktion på tilbudsdatoen.</span>
+                            <span>Der er ingen pris for denne fraktion på tilbudsdatoen.</span>
                         </div>
                     }
 
@@ -482,7 +462,6 @@
 
 @code {
     private readonly QuotationDraft _draft = new() { QuotationDate = DateOnly.FromDateTime(DateTime.Today) };
-    private IReadOnlyList<PriceListOption> _priceListOptions = [];
     private IReadOnlyList<FractionOption> _fractionOptions = [];
     private IReadOnlyList<WasteStream> _wasteStreams = [];
     private IReadOnlyList<ContainerType> _containerTypes = [];
@@ -492,7 +471,6 @@
 
     protected override async Task OnInitializedAsync()
     {
-        _priceListOptions = await PriceLookup.GetPriceListOptionsAsync();
         _containerTypes = await ContainerTypes.GetAllAsync();
         _tariff = await TransportTariffs.GetAsync();
         _branches = [.. (await Branches.GetAllAsync()).OrderBy(b => b.Name, StringComparer.CurrentCulture)];
@@ -561,17 +539,6 @@
         await LoadFractionOptionsAsync();
         await DraftPricing.RefreshPricesAsync(_draft);
         Recalculate();
-    }
-
-    private async Task TogglePriceListAsync(int number, bool isAssigned)
-    {
-        _draft.AssignedPriceListNumbers.Remove(number);
-        if (isAssigned)
-        {
-            _draft.AssignedPriceListNumbers.Add(number);
-        }
-
-        await OnPricingInputChangedAsync();
     }
 
     private async Task OnItemSelectedAsync(FractionDraftLine line)

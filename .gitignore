@@ -11,6 +11,8 @@
 *.xlsb
 *.xls
 *.csv
+# Curated price extract used by the in-memory data source (real Stena data; the repository is private)
+!src/OfferHub.Infrastructure.InMemory/Pricing/StenaPrices.csv
 *.tsv
 # Excel lock files
 ~$*
