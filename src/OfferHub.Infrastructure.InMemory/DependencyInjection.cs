@@ -18,7 +18,7 @@ public static class DependencyInjection
     public static IServiceCollection AddInMemoryInfrastructure(this IServiceCollection services)
     {
         // Singleton: the in-memory data lives as long as the application.
-        services.AddSingleton<IPriceListRepository>(_ => new InMemoryPriceListRepository(SamplePriceLists.Create()));
+        services.AddSingleton<IPriceListRepository>(_ => new InMemoryPriceListRepository(StenaPriceLists.Create()));
         services.AddSingleton<IContainerTypeRepository>(_ => new InMemoryContainerTypeRepository(SampleContainerTypes.Create()));
         services.AddSingleton<ITransportTariffRepository>(_ => new InMemoryTransportTariffRepository(SampleTransportTariff.Create()));
         services.AddSingleton<IBranchRepository>(_ => new InMemoryBranchRepository(SampleBranches.Create()));

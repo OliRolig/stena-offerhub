@@ -5,7 +5,7 @@
     <div class="bv-summary-header">
         <h2 class="bv-summary-title">Resultat pr. år</h2>
         <span class="bv-summary-meta">
-            Prisliste @PriceListNumber · @DisplayFormat.Number(Result.TotalVolumeTons, 1) ton
+            @DisplayFormat.Number(Result.TotalVolumeTons, 1) ton
         </span>
     </div>
 
@@ -29,9 +29,6 @@
 @code {
     [Parameter, EditorRequired]
     public BvResult Result { get; set; } = default!;
-
-    [Parameter]
-    public int PriceListNumber { get; set; }
 
     private IEnumerable<(string Label, decimal Value, decimal? PerTon, string Description)> Rows =>
     [

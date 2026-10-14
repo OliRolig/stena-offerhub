@@ -171,7 +171,7 @@ the sales representative chose by hand is not overwritten.
 | Data | Source | Real or estimated |
 |---|---|---|
 | Fraction catalogue (718 item numbers, waste streams) | Workbook sheet "Opdatering 05.24" → `FractionCatalogue` | Real |
-| Fraction prices (terminal, branch, segment A-D) | `SamplePriceLists` | **Estimated** per waste stream (the workbook has no price lists) |
+| Fraction prices | Stena's export "Priser og prislister" (12.10.26) → `StenaPrices.csv` → `StenaPriceLists` | Real; per fraction the newest price across all price lists (tie: list 4, then lowest number). **Assumption:** terminal price = list 4, branch price = list 6, same price for segments A-D |
 | Container sizes and Stena's monthly rent | "Kapacitet_og_enhed_opdateret" → `SampleContainerTypes` | Real |
 | Container weight limits | `SampleContainerTypes` | **Assumption:** mini 0.4 kg/L (EN 840), maxi 10 t, midi none |
 | Transport item numbers, distance bands | Workbook sheet "Opdatering 05.24" → `TransportCatalogue` | Real |

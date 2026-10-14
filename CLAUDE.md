@@ -21,7 +21,11 @@ Solution skeleton exists (structure: see `docs/architecture.md`). Implemented so
   and `PriceLookup` (Sales Representative), and an in-memory repository with sample data.
 - Fraction catalogue: Stena's 718 real fractions (item number, description, waste stream) in
   `Infrastructure.InMemory/Pricing/FractionCatalogue.cs`, generated from the workbook's "Opdatering 05.24" sheet.
-  The workbook has no price lists, so `SamplePriceLists` estimates prices per waste stream.
+  Prices are real: `StenaPriceLists` reads the embedded `Pricing/StenaPrices.csv`, the latest "Afhentet pris" per
+  price list and item number from Stena's export "Priser og prislister - Data trukket d. 12.10.26" (in the git-ignored
+  `Dokumenter/`; department rows and per-piece rows left out). The sales rep does not pick a price list: each fraction
+  gets its newest price across all lists (tie: list 4, then lowest number), published as list 15000.
+  Assumptions (confirm with Stena): terminal price = list 4, branch price = list 6, same customer price for A-D.
 - On a fraction line the sales representative picks the waste stream first, then the fraction (as in Excel).
 - Container suggestion (`Domain/Containers/ContainerAdvisor`): from yearly kg, bulk density and pickup frequency
   (on demand or fixed). Densities come from Stena's study "Undersøgelse af nøgletal for enkelte fraktioner"
