@@ -1,6 +1,9 @@
+using OfferHub.Application.Maps;
 using OfferHub.Application.Quotations;
 using OfferHub.Domain.Containers;
 using OfferHub.Domain.Pricing;
+using OfferHub.Domain.Sites;
+using OfferHub.Domain.Transport;
 
 namespace OfferHub.Application.Tests.Quotations;
 
@@ -9,16 +12,48 @@ public class QuotationDraftTests
     private static PriceLookupResult Result(decimal? customerPrice, decimal costPrice = 1.5m) =>
         new(100, Guid.NewGuid(), new DateOnly(2026, 8, 1), "F-100", "Cardboard", customerPrice, costPrice);
 
+    private const string Hauler = "Ophaler FV byt/tøm";
+    private const string Emptying = "Tømning 660L minicontainer";
+
+    private static readonly ContainerType _maxiContainer = new("844800", "28 m³ maxicontainer", 28_000m, 3, -600m);
+
+    private static readonly TransportTariff _tariff = new(
+        [
+            new("834110", "Ophaler FV byt/tøm - 10 Km", TransportCategory.HaulerAndCrane, Hauler, 10, null, -900m, -1_000m),
+            new("834160", "Ophaler FV byt/tøm - 60 Km", TransportCategory.HaulerAndCrane, Hauler, 60, null, -1_800m, -2_000m),
+            new("832340", "Tømning 660L minicontainer - Zone 1", TransportCategory.CompactorTruck, Emptying, null, 1, -70m, -80m),
+            new("832475", "Tømning 660L minicontainer - Zone 2", TransportCategory.CompactorTruck, Emptying, null, 2, -90m, -100m),
+        ],
+        [new(8000, 8999, LiftTruckZone: 3, CompactorTruckZone: 2)]);
+
+    private static readonly Branch _grenaa = new("GRE", "Stena Grenaa", "Plutovej 3, 8500 Grenaa", new(56.419178, 10.926612));
+    private static readonly Branch _randers = new("RAN", "Stena Randers", "Kulholmsvej 36, 8930 Randers", new(56.46081, 10.056409));
+    private static readonly ResolvedAddress _grenaaCustomer = new("Torvet 1, 8500 Grenaa", 8500, new(56.41, 10.88));
+
+    /// <summary>A fraction line from the workbook example: container rent -620/-600 and a hauler transport.</summary>
+    private static FractionDraftLine AddWorkbookLine(QuotationDraft draft, decimal volumeKg, decimal distanceKm, decimal trips)
+    {
+        var line = draft.AddFraction();
+        line.ItemNumber = "F-1";
+        line.AnnualVolumeKg = volumeKg;
+        line.CustomerPricePerKg = 1m;
+        line.CostPricePerKg = 1.5m;
+        line.IsMovedBetweenSites = true;
+        line.Container.SelectType(_maxiContainer);
+        line.Container.CustomerRentPerMonth = -620m;
+        line.Transport.SelectCategory(TransportCategory.HaulerAndCrane, _tariff, postalCode: null);
+        line.Transport.DistanceKm = distanceKm;
+        line.Transport.SelectService(Hauler, _tariff);
+        line.Transport.TripsPerYear = trips;
+        return line;
+    }
+
     [Fact]
     public void Calculate_WorkbookExampleEnteredAsDraft_MatchesWorkbookResults()
     {
         var draft = new QuotationDraft();
-        draft.Fractions.Add(new FractionDraftLine { ItemNumber = "F-1", AnnualVolumeKg = 20_000m, CustomerPricePerKg = 1m, CostPricePerKg = 1.5m, IsMovedBetweenSites = true });
-        draft.Fractions.Add(new FractionDraftLine { ItemNumber = "F-2", AnnualVolumeKg = 70_000m, CustomerPricePerKg = 1m, CostPricePerKg = 1.5m, IsMovedBetweenSites = true });
-        draft.Transports.Add(new TransportDraftLine { TripsPerYear = 4m, CustomerPricePerTrip = -1_000m, CostPricePerTrip = -900m });
-        draft.Transports.Add(new TransportDraftLine { TripsPerYear = 17m, CustomerPricePerTrip = -2_000m, CostPricePerTrip = -1_800m });
-        draft.Containers.Add(new ContainerDraftLine { Count = 1m, CustomerRentPerMonth = -620m, CostPerMonth = -600m });
-        draft.Containers.Add(new ContainerDraftLine { Count = 1m, CustomerRentPerMonth = -620m, CostPerMonth = -600m });
+        AddWorkbookLine(draft, 20_000m, distanceKm: 10m, trips: 4m);
+        AddWorkbookLine(draft, 70_000m, distanceKm: 60m, trips: 17m);
 
         var result = draft.Calculate();
 
@@ -26,6 +61,124 @@ public class QuotationDraftTests
         Assert.Equal(46_400m - 1_400m, result.Bv1);
         Assert.Equal(50_680m - 1_400m, result.Bv2);
         Assert.Equal(43_480m - 1_400m, result.Bv3);
+    }
+
+    [Fact]
+    public void ToQuotationLines_CategoryWithoutService_HasNoTransportOrContainerLines()
+    {
+        var draft = new QuotationDraft();
+        var line = draft.AddFraction();
+        line.ItemNumber = "F-1";
+        line.Transport.SelectCategory(TransportCategory.HaulerAndCrane, _tariff, postalCode: null);
+
+        var lines = draft.ToQuotationLines();
+
+        Assert.Single(lines.Fractions);
+        Assert.Empty(lines.Transports);
+        Assert.Empty(lines.Containers);
+    }
+
+    [Fact]
+    public void ToQuotationLines_FractionWithoutSelectedItem_LeavesOutItsContainerAndTransport()
+    {
+        var draft = new QuotationDraft();
+        var line = AddWorkbookLine(draft, 20_000m, distanceKm: 10m, trips: 4m);
+        line.ItemNumber = string.Empty;
+
+        var lines = draft.ToQuotationLines();
+
+        Assert.Empty(lines.Transports);
+        Assert.Empty(lines.Containers);
+    }
+
+    [Fact]
+    public void SetPickupAddress_ExistingFraction_SendsToNearestBranchWithDistanceAndZone()
+    {
+        var draft = new QuotationDraft();
+        var line = draft.AddFraction();
+        line.Transport.SelectCategory(TransportCategory.CompactorTruck, _tariff, postalCode: null);
+        line.Transport.SelectService(Emptying, _tariff);
+
+        draft.SetPickupAddress(_grenaaCustomer, [new(_randers, 61.2m, false), new(_grenaa, 4.3m, false)], _tariff);
+
+        Assert.Equal("GRE", draft.NearestBranch?.Branch.Code);
+        Assert.Equal("GRE", line.ReceivingBranchCode);
+        Assert.Equal(4.3m, line.Transport.DistanceKm);
+        Assert.Equal(2, line.Transport.Zone);
+        Assert.Equal("832475", line.Transport.ItemNumber);
+    }
+
+    [Fact]
+    public void AddFraction_AfterAddressIsSet_DefaultsToNearestBranch()
+    {
+        var draft = new QuotationDraft();
+        draft.SetPickupAddress(_grenaaCustomer, [new(_grenaa, 4.3m, false)], _tariff);
+
+        var line = draft.AddFraction();
+
+        Assert.Equal("GRE", line.ReceivingBranchCode);
+        Assert.Equal(4.3m, line.Transport.DistanceKm);
+    }
+
+    [Fact]
+    public void SelectReceivingBranch_OtherBranch_UsesItsDistanceAndBand()
+    {
+        var draft = new QuotationDraft();
+        draft.SetPickupAddress(_grenaaCustomer, [new(_grenaa, 4.3m, false), new(_randers, 55.0m, false)], _tariff);
+        var line = draft.AddFraction();
+        line.Transport.SelectCategory(TransportCategory.HaulerAndCrane, _tariff, draft.PickupPostalCode);
+        line.Transport.SelectService(Hauler, _tariff);
+        Assert.Equal("834110", line.Transport.ItemNumber);
+
+        draft.SelectReceivingBranch(line, "RAN", _tariff);
+
+        Assert.Equal("RAN", line.ReceivingBranchCode);
+        Assert.Equal(55.0m, line.Transport.DistanceKm);
+        Assert.Equal("834160", line.Transport.ItemNumber);
+        Assert.Equal(-2_000m, line.Transport.CustomerPricePerTrip);
+    }
+
+    [Fact]
+    public void ApplyTariff_AdjustedPriceSameItem_KeepsAdjustment()
+    {
+        var transport = new TransportDraftLine { DistanceKm = 8m };
+        transport.SelectCategory(TransportCategory.HaulerAndCrane, _tariff, postalCode: null);
+        transport.SelectService(Hauler, _tariff);
+        transport.CustomerPricePerTrip = -1_100m;
+
+        transport.DistanceKm = 9m;
+        transport.ApplyTariff(_tariff);
+
+        Assert.Equal(-1_100m, transport.CustomerPricePerTrip);
+        Assert.True(transport.IsPriceAdjusted);
+    }
+
+    [Fact]
+    public void ApplyTariff_AdjustedPriceOtherBand_UsesNewTariffPrice()
+    {
+        var transport = new TransportDraftLine { DistanceKm = 8m };
+        transport.SelectCategory(TransportCategory.HaulerAndCrane, _tariff, postalCode: null);
+        transport.SelectService(Hauler, _tariff);
+        transport.CustomerPricePerTrip = -1_100m;
+
+        transport.DistanceKm = 45m;
+        transport.ApplyTariff(_tariff);
+
+        Assert.Equal("834160", transport.ItemNumber);
+        Assert.Equal(-2_000m, transport.CustomerPricePerTrip);
+        Assert.Equal(-1_800m, transport.CostPricePerTrip);
+    }
+
+    [Fact]
+    public void SelectCategory_ZonedCategoryWithPostalCode_PrefillsZone()
+    {
+        var transport = new TransportDraftLine();
+
+        transport.SelectCategory(TransportCategory.CompactorTruck, _tariff, postalCode: 8500);
+        transport.SelectService(Emptying, _tariff);
+
+        Assert.Equal(2, transport.Zone);
+        Assert.Equal("832475", transport.ItemNumber);
     }
 
     [Fact]
@@ -142,41 +295,160 @@ public class QuotationDraftTests
         Assert.Equal("Pap", line.DensityKeyFigure?.Name);
     }
 
+    private static readonly ContainerType _miniContainer = new("840585", "660 L minicontainer", 660m, 6, -66.54m, MaxLoadKg: 264m);
+
     [Fact]
-    public void AddContainerSuggestion_FractionWithSuggestion_AddsContainerWithRentCostAndEmptyings()
+    public void SuggestContainers_SmallVolume_RanksByRentPlusEmptyingsWithEstimatedTrip()
     {
-        ContainerType[] containers =
-        [
-            new("841460", "1100 L minicontainer", 1_100m, 6, -55.50m),
-            new("846810", "6 m³ midicontainer", 6_000m, 3, -262.55m),
-        ];
-        var draft = new QuotationDraft();
+        // 1,000 L a year, on demand: the 660 L is full twice a year, the 28 m³ once.
+        var line = new FractionDraftLine { ItemNumber = "F-1", AnnualVolumeKg = 300m, DensityKgPerLiter = 0.3m };
+
+        var suggestions = line.SuggestContainers([_maxiContainer, _miniContainer], _tariff, postalCode: null);
+
+        Assert.Equal(["840585", "844800"], suggestions.Select(s => s.Container.ItemNumber));
+        var mini = suggestions[0];
+        Assert.Equal(2, mini.EmptyingsPerYear);
+        Assert.Equal(70m, mini.CostPerEmptying); // zone unknown: cheapest variant (zone 1)
+        Assert.Equal((66.54m * 12) + (2 * 70m), mini.AnnualTotalCost);
+        Assert.True(line.IsEmptyingCostEstimated(postalCode: null));
+    }
+
+    [Fact]
+    public void SuggestContainers_PostalCodeKnown_UsesZonePrice()
+    {
+        var line = new FractionDraftLine { ItemNumber = "F-1", AnnualVolumeKg = 300m, DensityKgPerLiter = 0.3m };
+
+        var mini = line.SuggestContainers([_miniContainer], _tariff, postalCode: 8500)[0];
+
+        Assert.Equal(90m, mini.CostPerEmptying); // 8500 is compactor zone 2
+    }
+
+    [Fact]
+    public void SuggestContainers_SizeWithoutEmptyingService_IsLeftOut()
+    {
+        var line = new FractionDraftLine { ItemNumber = "F-1", AnnualVolumeKg = 300m, DensityKgPerLiter = 0.3m };
+
+        var suggestions = line.SuggestContainers(
+            [_miniContainer, new("846800", "4,5 m³ midicontainer", 4_500m, 3, -313.95m)], _tariff, postalCode: null);
+
+        Assert.Equal("840585", Assert.Single(suggestions).Container.ItemNumber);
+    }
+
+    [Fact]
+    public void ApplyContainerSuggestion_Suggestion_SelectsContainerVehicleAndTrips()
+    {
+        // Cardboard, weekly: 4,045 L a week needs 8 x 660 L (over the limit of 6), so only the maxicontainer fits.
         var line = new FractionDraftLine
         {
             ItemNumber = "436100",
-            Description = "Blandet pap og papir",
             AnnualVolumeKg = 6_310m,
             DensityKgPerLiter = 0.03m,
             Pickup = PickupFrequency.Weekly,
         };
+        var suggestion = Assert.Single(line.SuggestContainers([_miniContainer, _maxiContainer], _tariff, postalCode: null));
 
-        Assert.True(draft.AddContainerSuggestion(line, containers));
+        line.ApplyContainerSuggestion(suggestion, _tariff, postalCode: null);
 
-        var container = Assert.Single(draft.Containers);
-        Assert.Equal(1m, container.Count);
-        Assert.Equal(-262.55m, container.CostPerMonth);
-        Assert.Contains("6 m³ midicontainer", container.Description);
-        Assert.Equal(52m, Assert.Single(draft.Transports).TripsPerYear);
+        Assert.Equal("844800", line.Container.ItemNumber);
+        Assert.Equal(1m, line.Container.Count);
+        Assert.Equal(-600m, line.Container.CostPerMonth);
+        Assert.Equal(TransportCategory.HaulerAndCrane, line.Transport.Category);
+        Assert.Equal(52m, line.Transport.TripsPerYear);
     }
 
     [Fact]
-    public void AddContainerSuggestion_UnknownDensity_AddsNothing()
+    public void ApplyContainerSuggestion_SeveralContainers_TripsCountEveryContainer()
     {
-        var draft = new QuotationDraft();
+        // 2,000 L a week in 660 L containers: 4 containers, each emptied weekly.
+        var line = new FractionDraftLine
+        {
+            ItemNumber = "F-1",
+            AnnualVolumeKg = 104_000m,
+            DensityKgPerLiter = 1m,
+            Pickup = PickupFrequency.Weekly,
+        };
+        var mini = line.SuggestContainers([new("840585", "660 L minicontainer", 660m, 6, -66.54m)], _tariff, null)[0];
+
+        line.ApplyContainerSuggestion(mini, _tariff, postalCode: null);
+
+        Assert.Equal(4m, line.Container.Count);
+        Assert.Equal(52m * 4, line.Transport.TripsPerYear);
+    }
+
+    [Fact]
+    public void SuggestContainers_RoomOnlyForMinicontainers_LeavesOutLargerSizes()
+    {
+        var line = new FractionDraftLine
+        {
+            ItemNumber = "F-1",
+            AnnualVolumeKg = 300m,
+            DensityKgPerLiter = 0.3m,
+            LargestContainerSize = ContainerSizeClass.Mini,
+        };
+
+        var suggestions = line.SuggestContainers([_maxiContainer, _miniContainer], _tariff, postalCode: null);
+
+        Assert.Equal("840585", Assert.Single(suggestions).Container.ItemNumber);
+    }
+
+    [Fact]
+    public void SuggestContainers_UnknownDensity_ReturnsNothing()
+    {
         var line = new FractionDraftLine { ItemNumber = "112510", AnnualVolumeKg = 20_000m };
 
-        Assert.False(draft.AddContainerSuggestion(line, [new("841460", "1100 L minicontainer", 1_100m, 6, -55.50m)]));
-        Assert.Empty(draft.Containers);
-        Assert.Empty(draft.Transports);
+        Assert.Empty(line.SuggestContainers([_miniContainer], _tariff, postalCode: null));
+    }
+
+    [Fact]
+    public void SelectContainerType_MiniContainer_SelectsCompactorEmptyingInZone()
+    {
+        var line = new FractionDraftLine();
+        line.Transport.TripsPerYear = 26m;
+
+        line.SelectContainerType(new("840585", "660 L minicontainer", 660m, 6, -66.54m), _tariff, postalCode: 8500);
+
+        Assert.Equal(TransportCategory.CompactorTruck, line.Transport.Category);
+        Assert.Equal(Emptying, line.Transport.ServiceName);
+        Assert.Equal("832475", line.Transport.ItemNumber);
+        Assert.Equal(26m, line.Transport.TripsPerYear);
+        Assert.NotNull(line.Transport.SuggestionReason);
+    }
+
+    [Fact]
+    public void SelectContainerType_MaxiContainer_SelectsHaulerAndBandFromDistance()
+    {
+        var line = new FractionDraftLine();
+        line.Transport.DistanceKm = 45m;
+
+        line.SelectContainerType(_maxiContainer, _tariff, postalCode: null);
+
+        Assert.Equal(TransportCategory.HaulerAndCrane, line.Transport.Category);
+        Assert.Equal("834160", line.Transport.ItemNumber);
+    }
+
+    [Fact]
+    public void SelectContainerType_NoSuggestionAfterAutomaticChoice_RemovesTransport()
+    {
+        var line = new FractionDraftLine();
+        line.SelectContainerType(_maxiContainer, _tariff, postalCode: null);
+
+        line.SelectContainerType(new("846800", "4,5 m³ midicontainer", 4_500m, 3, -313.95m), _tariff, postalCode: null);
+
+        Assert.Null(line.Transport.Category);
+        Assert.False(line.Transport.IsSelected);
+    }
+
+    [Fact]
+    public void SelectContainerType_NoSuggestionAfterManualChoice_KeepsTransport()
+    {
+        var line = new FractionDraftLine();
+        line.Transport.DistanceKm = 5m;
+        line.Transport.SelectCategory(TransportCategory.HaulerAndCrane, _tariff, postalCode: null);
+        line.Transport.SelectService(Hauler, _tariff);
+
+        line.SelectContainerType(new("846800", "4,5 m³ midicontainer", 4_500m, 3, -313.95m), _tariff, postalCode: null);
+
+        Assert.Equal("834110", line.Transport.ItemNumber);
+        Assert.Null(line.Transport.SuggestionReason);
     }
 }

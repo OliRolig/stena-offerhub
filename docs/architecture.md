@@ -12,6 +12,9 @@ src/
 │  ├─ Pricing/                        # Pricing Administrator use cases
 │  └─ Quotations/                     # Sales Representative use cases
 ├─ OfferHub.Infrastructure.InMemory/  # in-memory repositories with sample data
+├─ OfferHub.Infrastructure.Adressevaelger/   # address search (IAddressSearch), free
+├─ OfferHub.Infrastructure.OpenRouteService/ # driving distances (IRouteDistanceService), free
+├─ OfferHub.Infrastructure.GoogleMaps/       # both ports, paid alternative
 └─ OfferHub.Web/                      # Blazor Web App (Interactive Server), composition root
 tests/
 ├─ OfferHub.Domain.Tests/             # xUnit
@@ -23,6 +26,12 @@ flowchart LR
     Web[OfferHub.Web] --> App[OfferHub.Application]
     Web --> InMem[Infrastructure.InMemory]
     InMem --> App
+    Adr[Infrastructure.Adressevaelger] --> App
+    Ors[Infrastructure.OpenRouteService] --> App
+    Maps[Infrastructure.GoogleMaps] --> App
+    Web --> Adr
+    Web --> Ors
+    Web --> Maps
     Excel[Infrastructure.Excel<br/>later] -.-> App
     Sqlite[Infrastructure.Sqlite<br/>later] -.-> App
     App --> Domain[OfferHub.Domain]

@@ -1,0 +1,35 @@
+.address-search {
+    position: relative;
+}
+
+.address-suggestions {
+    position: absolute;
+    z-index: 20;
+    left: 0;
+    right: 0;
+    margin: 0.25rem 0 0;
+    padding: 0.25rem;
+    list-style: none;
+    background: var(--oh-surface);
+    border: 1px solid var(--oh-border);
+    border-radius: var(--oh-radius-sm);
+    box-shadow: 0 8px 24px rgb(0 0 0 / 0.12);
+}
+
+/* Touch-friendly rows for tablet use. */
+.address-suggestion {
+    display: block;
+    width: 100%;
+    min-height: 44px;
+    padding: 0.5rem 0.75rem;
+    text-align: left;
+    background: none;
+    border: 0;
+    border-radius: var(--oh-radius-sm);
+    color: inherit;
+}
+
+.address-suggestion:hover,
+.address-suggestion:focus-visible {
+    background: var(--oh-surface-muted);
+}

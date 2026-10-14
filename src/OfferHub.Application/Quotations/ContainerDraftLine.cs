@@ -1,19 +1,34 @@
+using OfferHub.Domain.Containers;
 using OfferHub.Domain.Quotations;
 
 namespace OfferHub.Application.Quotations;
 
 /// <summary>
-/// A container line being edited on a quotation. Prices follow the workbook: negative = the customer pays.
+/// The containers of one fraction on a quotation. Prices follow the workbook: negative = the customer pays.
 /// </summary>
 public sealed class ContainerDraftLine
 {
-    public string Description { get; set; } = string.Empty;
+    /// <summary>The rented container's item number, or empty for no container (e.g. the customer's own).</summary>
+    public string ItemNumber { get; private set; } = string.Empty;
+
+    public string Description { get; private set; } = string.Empty;
 
     public decimal Count { get; set; } = 1;
 
     public decimal CustomerRentPerMonth { get; set; }
 
-    public decimal CostPerMonth { get; set; }
+    /// <summary>Stena's rental cost per container per month.</summary>
+    public decimal CostPerMonth { get; private set; }
+
+    public bool IsSelected => !string.IsNullOrEmpty(ItemNumber);
+
+    /// <summary>Selects a container size and fills in Stena's rental cost; null removes the container.</summary>
+    public void SelectType(ContainerType? type)
+    {
+        ItemNumber = type?.ItemNumber ?? string.Empty;
+        Description = type?.Name ?? string.Empty;
+        CostPerMonth = type?.CostPerMonth ?? 0m;
+    }
 
     internal ContainerLine ToContainerLine() =>
         new(Description, Count, CustomerRentPerMonth, CostPerMonth);
