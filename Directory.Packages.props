@@ -16,6 +16,8 @@
     <!-- Application -->
     <PackageVersion Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.0" />
     <PackageVersion Include="Microsoft.Extensions.DependencyInjection" Version="10.0.0" />
+    <!-- Infrastructure.QuestPdf (Community license, see QuestPdfQuotationRenderer) -->
+    <PackageVersion Include="QuestPDF" Version="2026.8.0" />
     <!-- Infrastructure.GoogleMaps -->
     <PackageVersion Include="Microsoft.Extensions.Http" Version="10.0.0" />
   </ItemGroup>

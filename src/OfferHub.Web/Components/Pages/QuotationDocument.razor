@@ -1,0 +1,257 @@
+@page "/quotations/{Id:guid}"
+@using OfferHub.Application.Quotations
+@using OfferHub.Domain.Pricing
+@using OfferHub.Domain.Quotations
+@using OfferHub.Web.Components.Quotations
+@inject QuotationArchive Archive
+
+<PageTitle>@(_quotation is null ? "Tilbud" : $"Tilbud {_quotation.Number} – {_quotation.Customer.Name}") – Stena OfferHub</PageTitle>
+
+@if (!_isLoaded)
+{
+    <div class="empty-state">Henter tilbud …</div>
+}
+else if (_quotation is not { } q)
+{
+    <header class="page-header">
+        <div>
+            <p class="page-eyebrow">Tilbud</p>
+            <h1 class="page-title">Tilbuddet findes ikke</h1>
+            <p class="page-subtitle">Det kan være slettet eller flyttet fra mappen med gemte tilbud.</p>
+        </div>
+        <div class="page-actions">
+            <a class="btn btn-secondary-outline" href="quotations">Alle tilbud</a>
+        </div>
+    </header>
+}
+else
+{
+    var fractionsWithContainer = q.Fractions.Where(f => f.Container is not null).ToList();
+    var fractionsWithTransport = q.Fractions.Where(f => f.Transport is not null).ToList();
+    var total = q.CalculateCustomerAmountPerYear();
+
+    <header class="page-header d-print-none">
+        <div>
+            <p class="page-eyebrow">Tilbud nr. @q.Number</p>
+            <h1 class="page-title">@q.Customer.Name</h1>
+            <p class="page-subtitle">
+                Gemt @q.SavedAt.ToLocalTime().ToString("dd.MM.yyyy 'kl.' HH:mm"). Hent PDF'en for at sende tilbuddet til kunden.
+            </p>
+        </div>
+        <div class="page-actions">
+            <a class="btn btn-secondary-outline" href="quotations">Alle tilbud</a>
+            <button type="button" class="btn btn-secondary-outline" onclick="window.print()">
+                <Icon Name="IconName.Printer" /> Udskriv
+            </button>
+            <a class="btn btn-primary" href="@($"quotations/{q.Id}/pdf")" download>
+                <Icon Name="IconName.Download" /> Hent PDF
+            </a>
+        </div>
+    </header>
+
+    <div class="row g-4">
+        <div class="col-xl-8">
+            @* The customer-facing document, as in the PDF (QuestPdfQuotationRenderer): no cost prices or BV. *@
+            <article class="quotation-document">
+                <header class="doc-header">
+                    <img class="doc-logo" src="images/stena-recycling-logo.png" alt="Stena Recycling" />
+                    <div>
+                        <h2 class="doc-title">Tilbud</h2>
+                        <dl class="doc-facts">
+                            <div><dt>Tilbudsnr.</dt><dd class="tabular">@q.Number</dd></div>
+                            <div><dt>Dato</dt><dd class="tabular">@q.QuotationDate.ToString("dd.MM.yyyy")</dd></div>
+                            @if (!string.IsNullOrEmpty(q.PreparedBy))
+                            {
+                                <div><dt>Udarbejdet af</dt><dd>@q.PreparedBy</dd></div>
+                            }
+                        </dl>
+                    </div>
+                </header>
+
+                <section class="doc-customer">
+                    <h3 class="doc-section-title">Kunde</h3>
+                    <div class="doc-customer-name">@q.Customer.Name</div>
+                    @if (!string.IsNullOrEmpty(q.Customer.CvrNumber))
+                    {
+                        <div>CVR-nr. @q.Customer.CvrNumber</div>
+                    }
+                    @if (!string.IsNullOrEmpty(q.Customer.PickupAddress))
+                    {
+                        <div>Afhentningsadresse: @q.Customer.PickupAddress</div>
+                    }
+                </section>
+
+                <section class="doc-section">
+                    <h3 class="doc-section-title">Affaldsfraktioner og mængder</h3>
+                    <table class="doc-table">
+                        <thead>
+                            <tr>
+                                <th scope="col">Fraktion</th>
+                                <th scope="col" class="num">Forventet mængde pr. år</th>
+                                <th scope="col" class="num">Pris</th>
+                                <th scope="col" class="num">Pr. år</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var fraction in q.Fractions)
+                            {
+                                <tr>
+                                    <td>
+                                        @fraction.Description
+                                        <div class="doc-muted">Varenr. @fraction.ItemNumber</div>
+                                    </td>
+                                    <td class="num">@DisplayFormat.Number(fraction.AnnualVolumeKg) kg</td>
+                                    <td class="num">
+                                        @DisplayFormat.Number(Math.Abs(fraction.CustomerPricePerKg), 2) kr./kg
+                                        <div class="doc-muted">@Direction(fraction.CustomerPricePerKg)</div>
+                                    </td>
+                                    <td class="num">@Amount(fraction.ToFractionLine().Revenue)</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </section>
+
+                @if (fractionsWithContainer.Count > 0)
+                {
+                    <section class="doc-section">
+                        <h3 class="doc-section-title">Materiel</h3>
+                        <table class="doc-table">
+                            <thead>
+                                <tr>
+                                    <th scope="col">Container</th>
+                                    <th scope="col" class="num">Antal</th>
+                                    <th scope="col" class="num">Leje pr. stk. pr. md.</th>
+                                    <th scope="col" class="num">Pr. år</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var fraction in fractionsWithContainer)
+                                {
+                                    var container = fraction.Container!;
+                                    <tr>
+                                        <td>
+                                            @container.Description
+                                            <div class="doc-muted">Til @fraction.Description</div>
+                                        </td>
+                                        <td class="num">@DisplayFormat.Number(container.Count)</td>
+                                        <td class="num">
+                                            @DisplayFormat.Number(Math.Abs(container.CustomerRentPerMonth), 2) kr.
+                                            <div class="doc-muted">@Direction(container.CustomerRentPerMonth)</div>
+                                        </td>
+                                        <td class="num">@Amount(container.ToContainerLine().AnnualRent)</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </section>
+                }
+
+                @if (fractionsWithTransport.Count > 0)
+                {
+                    <section class="doc-section">
+                        <h3 class="doc-section-title">Transport</h3>
+                        <table class="doc-table">
+                            <thead>
+                                <tr>
+                                    <th scope="col">Ydelse</th>
+                                    <th scope="col" class="num">Kørsler pr. år</th>
+                                    <th scope="col" class="num">Pris pr. kørsel</th>
+                                    <th scope="col" class="num">Pr. år</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var fraction in fractionsWithTransport)
+                                {
+                                    var transport = fraction.Transport!;
+                                    <tr>
+                                        <td>
+                                            @transport.Description
+                                            <div class="doc-muted">Til @fraction.Description</div>
+                                        </td>
+                                        <td class="num">@DisplayFormat.Number(transport.TripsPerYear)</td>
+                                        <td class="num">
+                                            @DisplayFormat.Number(Math.Abs(transport.CustomerPricePerTrip), 2) kr.
+                                            <div class="doc-muted">@Direction(transport.CustomerPricePerTrip)</div>
+                                        </td>
+                                        <td class="num">@Amount(transport.ToTransportLine().Revenue)</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </section>
+                }
+
+                <section class="doc-total">
+                    <div>
+                        <div class="doc-total-label">Forventet samlet pr. år</div>
+                        <div class="doc-muted">Beregnet ud fra de forventede mængder og antal kørsler.</div>
+                    </div>
+                    <div class="doc-total-value">
+                        @DisplayFormat.Kroner(Math.Abs(total))
+                        <div class="doc-muted">@Direction(total)</div>
+                    </div>
+                </section>
+
+                @if (!string.IsNullOrEmpty(q.Comments))
+                {
+                    <section class="doc-section">
+                        <h3 class="doc-section-title">Bemærkninger</h3>
+                        <p class="doc-comments">@q.Comments</p>
+                    </section>
+                }
+
+                <footer class="doc-footer">
+                    "I betaler" betyder, at beløbet betales til Stena Recycling. "Stena betaler" betyder, at Stena Recycling
+                    afregner beløbet til jer. Priserne gælder på tilbudsdatoen.
+                </footer>
+            </article>
+        </div>
+
+        @* Internal information for the sales representative; not printed. *@
+        <div class="col-xl-4 d-print-none">
+            <BvSummary Result="q.Result" />
+
+            <section class="panel mt-4">
+                <div class="panel-header">
+                    <h2 class="panel-title">Internt</h2>
+                </div>
+                <dl class="internal-facts panel-body">
+                    <div><dt>Segment</dt><dd>@q.Segment</dd></div>
+                    <div><dt>Beregningsgrundlag</dt><dd>@(q.Basis == CalculationBasis.TerminalPrice ? "Terminalpris" : "Filialpris")</dd></div>
+                    <div><dt>Justerede priser</dt><dd>@AdjustedPrices(q)</dd></div>
+                </dl>
+            </section>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter]
+    public Guid Id { get; set; }
+
+    private Quotation? _quotation;
+    private bool _isLoaded;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _quotation = await Archive.GetAsync(Id);
+        _isLoaded = true;
+    }
+
+    /// <summary>Who pays, from the customer's point of view; the workbook's sign convention: negative = the customer pays.</summary>
+    private static string Direction(decimal amount) => amount switch
+    {
+        < 0 => "I betaler",
+        > 0 => "Stena betaler",
+        _ => string.Empty,
+    };
+
+    private static string Amount(decimal amount) => DisplayFormat.Kroner(Math.Abs(amount));
+
+    private static string AdjustedPrices(Quotation quotation)
+    {
+        var count = quotation.Fractions.Count(f => f.IsPriceAdjusted) + quotation.Fractions.Count(f => f.Transport?.IsPriceAdjusted == true);
+        return count == 0 ? "Ingen – alle priser fra prislisten" : $"{count} pris(er) afviger fra prislisten";
+    }
+}

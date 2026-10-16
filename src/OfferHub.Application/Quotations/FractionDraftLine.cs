@@ -194,6 +194,22 @@ public sealed class FractionDraftLine
     internal FractionLine ToFractionLine() =>
         new(Description, AnnualVolumeKg, CustomerPricePerKg, CostPricePerKg);
 
+    internal QuotedFraction ToQuotedFraction() => new()
+    {
+        ItemNumber = ItemNumber,
+        Description = Description,
+        AnnualVolumeKg = AnnualVolumeKg,
+        CustomerPricePerKg = CustomerPricePerKg,
+        CostPricePerKg = CostPricePerKg,
+        SuggestedCustomerPricePerKg = SuggestedCustomerPricePerKg,
+        PriceListVersionId = PriceListVersionId,
+        IsMovedBetweenSites = IsMovedBetweenSites,
+        InternalTransportPricePerTon = IsMovedBetweenSites ? InternalTransportPricePerTon : null,
+        ReceivingBranchCode = ReceivingBranchCode,
+        Container = Container.IsSelected ? Container.ToQuotedContainer() : null,
+        Transport = Transport.IsSelected ? Transport.ToQuotedTransport() : null,
+    };
+
     internal FractionCostLine ToFractionCostLine() =>
         IsMovedBetweenSites
             ? new FractionCostLine(AnnualVolumeKg, BranchSite, TerminalSite, InternalTransportPricePerTon)

@@ -44,6 +44,9 @@ secrets.json
 *.key
 *.pem
 
+# Saved quotations (customer data) from running the web app locally
+saved-quotations/
+
 # Generated customer-facing documents
 *.pdf
 !docs/**/*.pdf

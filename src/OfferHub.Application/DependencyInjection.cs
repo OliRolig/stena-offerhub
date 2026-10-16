@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using OfferHub.Application.Pricing;
 using OfferHub.Application.Quotations;
 using OfferHub.Application.Sites;
@@ -13,6 +14,8 @@ public static class DependencyInjection
         services.AddScoped<PriceLookup>();
         services.AddScoped<QuotationDraftPricing>();
         services.AddScoped<BranchFinder>();
+        services.AddScoped<QuotationArchive>();
+        services.TryAddSingleton(TimeProvider.System);
         return services;
     }
 }

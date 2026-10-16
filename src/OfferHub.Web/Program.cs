@@ -1,9 +1,12 @@
 using OfferHub.Application;
 using OfferHub.Application.Maps;
+using OfferHub.Application.Quotations;
 using OfferHub.Infrastructure.Adressevaelger;
+using OfferHub.Infrastructure.FileSystem;
 using OfferHub.Infrastructure.GoogleMaps;
 using OfferHub.Infrastructure.InMemory;
 using OfferHub.Infrastructure.OpenRouteService;
+using OfferHub.Infrastructure.QuestPdf;
 using OfferHub.Web.Components;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -22,6 +25,28 @@ switch (dataSource)
         break;
     default:
         throw new InvalidOperationException($"Unknown DataSource '{dataSource}' in appsettings.json.");
+}
+
+// Saved quotations and their customer PDFs, selected by "Quotations:Storage". A relative folder is relative to the web
+// project (content root); the local launcher (scripts/local) passes the folder it is started from.
+builder.Services.AddQuestPdfQuotationDocuments();
+var quotationStorage = builder.Configuration["Quotations:Storage"];
+switch (quotationStorage)
+{
+    case "Folder":
+        var folder = builder.Configuration["Quotations:Folder"];
+        if (string.IsNullOrWhiteSpace(folder))
+        {
+            throw new InvalidOperationException("Quotations:Folder must be set when Quotations:Storage is 'Folder'.");
+        }
+
+        builder.Services.AddFileSystemQuotations(Path.Combine(builder.Environment.ContentRootPath, folder));
+        break;
+    case "InMemory":
+        builder.Services.AddInMemoryQuotations();
+        break;
+    default:
+        throw new InvalidOperationException($"Unknown Quotations:Storage '{quotationStorage}' in appsettings.json.");
 }
 
 // Address search and driving distances, selected by "Maps" in appsettings.json. Keys are kept outside the
@@ -83,6 +108,12 @@ app.UseHttpsRedirection();
 app.UseAntiforgery();
 
 app.MapStaticAssets();
+// The customer PDF of a saved quotation, rendered from the saved snapshot.
+app.MapGet("/quotations/{id:guid}/pdf", async (Guid id, QuotationArchive archive, CancellationToken cancellationToken) =>
+    await archive.GetAsync(id, cancellationToken) is { } quotation
+        ? Results.File(archive.RenderPdf(quotation), "application/pdf", QuotationFileNames.Pdf(quotation))
+        : Results.NotFound());
+
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();
 

@@ -1,0 +1,82 @@
+@page "/quotations"
+@using OfferHub.Application.Quotations
+@using OfferHub.Domain.Quotations
+@inject QuotationArchive Archive
+
+<PageTitle>Gemte tilbud – Stena OfferHub</PageTitle>
+
+<header class="page-header">
+    <div>
+        <p class="page-eyebrow">Tilbud</p>
+        <h1 class="page-title">Gemte tilbud</h1>
+        <p class="page-subtitle">Tilbuddene er gemt med de priser, de blev beregnet på. PDF'en til kunden kan hentes igen her.</p>
+    </div>
+    <div class="page-actions">
+        <a class="btn btn-primary" href="quotations/new">
+            <Icon Name="IconName.Plus" /> Nyt tilbud
+        </a>
+    </div>
+</header>
+
+<section class="panel">
+    @if (_quotations is null)
+    {
+        <div class="empty-state">Henter tilbud …</div>
+    }
+    else if (_quotations.Count == 0)
+    {
+        <div class="empty-state">Der er ingen gemte tilbud endnu.</div>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th scope="col">Nr.</th>
+                        <th scope="col">Kunde</th>
+                        <th scope="col">Tilbudsdato</th>
+                        <th scope="col" class="num">Fraktioner</th>
+                        <th scope="col" class="num">BV3 pr. år</th>
+                        <th scope="col">Udarbejdet af</th>
+                        <th scope="col"><span class="visually-hidden">Åbn</span></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var quotation in _quotations)
+                    {
+                        <tr @key="quotation.Id">
+                            <td class="tabular">@quotation.Number</td>
+                            <td>
+                                <a href="@($"quotations/{quotation.Id}")">@quotation.Customer.Name</a>
+                                @if (!string.IsNullOrEmpty(quotation.Customer.CvrNumber))
+                                {
+                                    <div class="form-text">CVR @quotation.Customer.CvrNumber</div>
+                                }
+                            </td>
+                            <td class="tabular">@quotation.QuotationDate.ToString("dd.MM.yyyy")</td>
+                            <td class="num">@quotation.Fractions.Count</td>
+                            <td class="num">@DisplayFormat.Kroner(quotation.Result.Bv3)</td>
+                            <td>@quotation.PreparedBy</td>
+                            <td class="num">
+                                <div class="row-actions">
+                                    <a class="btn btn-secondary-outline" href="@($"quotations/{quotation.Id}")">Vis</a>
+                                    <a class="btn btn-secondary-outline" href="@($"quotations/{quotation.Id}/pdf")" download>
+                                        <Icon Name="IconName.Download" /> PDF
+                                    </a>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</section>
+
+@code {
+    private IReadOnlyList<Quotation>? _quotations;
+
+    protected override async Task OnInitializedAsync() =>
+        _quotations = await Archive.GetAllAsync();
+}
