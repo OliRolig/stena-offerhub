@@ -11,6 +11,8 @@
     <ProjectReference Include="..\OfferHub.Infrastructure.Adressevaelger\OfferHub.Infrastructure.Adressevaelger.csproj" />
     <ProjectReference Include="..\OfferHub.Infrastructure.GoogleMaps\OfferHub.Infrastructure.GoogleMaps.csproj" />
     <ProjectReference Include="..\OfferHub.Infrastructure.OpenRouteService\OfferHub.Infrastructure.OpenRouteService.csproj" />
+    <ProjectReference Include="..\OfferHub.Infrastructure.FileSystem\OfferHub.Infrastructure.FileSystem.csproj" />
+    <ProjectReference Include="..\OfferHub.Infrastructure.QuestPdf\OfferHub.Infrastructure.QuestPdf.csproj" />
   </ItemGroup>
 
 </Project>

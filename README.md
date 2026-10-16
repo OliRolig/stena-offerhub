@@ -23,7 +23,9 @@ Working so far (see [CLAUDE.md](CLAUDE.md) for details):
   completed in one place: fraction, volume and price, **container** and **transport**.
 - Address search with the nearest branch and driving distance, container suggestion and automatic transport
   item numbers (described below).
-- Not yet: saving quotations, PDF, real price lists from Stena.
+- Saving quotations (`/quotations`): each save also writes the customer PDF in Stena Recycling's design (logo, Stena
+  blue), ready to e-mail; it can be downloaded again from the quotation. Saved quotations cannot be edited yet.
+- Not yet: editing saved quotations, fees, price list maintenance UI.
 
 ## Prerequisites
 
@@ -44,7 +46,23 @@ dotnet watch --project src/OfferHub.Web   # run the web app with hot reload
 ```
 
 Open `http://localhost:5163/quotations/new`. In VS Code: `Ctrl+Shift+B` builds, the `test` task runs the
-tests, and `F5` starts the web app.
+tests, and `F5` starts the web app. Saved quotations and their PDFs go to `src/OfferHub.Web/saved-quotations/`
+(git-ignored; set by `Quotations` in `appsettings.json`, `InMemory` keeps them in memory only).
+
+### Run from a folder (without VS Code)
+
+To demo or use OfferHub without the .NET CLI, publish it to a folder with a launcher:
+
+```powershell
+./scripts/local/publish-local.ps1 -Destination "$HOME\Desktop\BPR\Tilbud"
+```
+
+The folder then holds `Start OfferHub.cmd` (starts OfferHub on `http://localhost:5180` and opens the browser),
+`app\` (the published app) and `Gemte tilbud\` (saved quotations: `Tilbud 0001.json` and the PDF for the
+customer, `Tilbud 0001 - <customer>.pdf`). Run the script again
+after pulling changes; close the OfferHub window first. Saved quotations are never touched by the script.
+The launcher runs in the Development environment, so address search and your user secrets (OpenRouteService key)
+work as with `dotnet watch`.
 
 ### Map services (optional, free)
 
@@ -210,6 +228,7 @@ stena-offerhub/
 ├─ docs/                # architecture, git workflow, diagrams for the report
 │  └─ diagrams/         # use case, domain model, activity diagrams (Mermaid)
 ├─ samples/             # sample data files (.xlsx/.csv allowed here)
+├─ scripts/local/       # publish OfferHub to a local folder with a launcher
 ├─ .vscode/             # shared editor tasks, launch config and extension recommendations
 ├─ global.json          # pinned .NET SDK version
 ├─ Directory.Build.props    # shared build settings (nullable, warnings as errors)
@@ -220,7 +239,8 @@ stena-offerhub/
 ```
 
 The data sources are separate projects behind ports in `OfferHub.Application`, selected in `Program.cs`:
-`Infrastructure.InMemory` (sample data), `Infrastructure.Adressevaelger` (address search),
+`Infrastructure.InMemory` (sample data), `Infrastructure.FileSystem` (saved quotations and PDFs),
+`Infrastructure.QuestPdf` (customer PDF), `Infrastructure.Adressevaelger` (address search),
 `Infrastructure.OpenRouteService` (driving distances) and `Infrastructure.GoogleMaps` (paid alternative for both).
 See [docs/architecture.md](docs/architecture.md).
 

@@ -34,6 +34,22 @@ public sealed class QuotationDraft
 
     public DateOnly QuotationDate { get; set; }
 
+    /// <summary>The sales representative preparing the quotation; shown on the quotation.</summary>
+    public string PreparedBy { get; set; } = string.Empty;
+
+    /// <summary>Comments, conditions and assumptions shown to the customer.</summary>
+    public string Comments { get; set; } = string.Empty;
+
+    /// <summary>Id of the saved quotation, or null until the draft is saved the first time.</summary>
+    public Guid? QuotationId { get; private set; }
+
+    /// <summary>Number of the saved quotation, or null until the draft is saved the first time.</summary>
+    public int? QuotationNumber { get; private set; }
+
+    /// <summary>A quotation can be saved once it has a customer name and at least one fraction with an item.</summary>
+    public bool CanBeSaved =>
+        !string.IsNullOrWhiteSpace(CustomerName) && Fractions.Any(f => !string.IsNullOrWhiteSpace(f.ItemNumber));
+
     /// <summary>Price lists on the customer. Empty means the default price list applies.</summary>
     public List<int> AssignedPriceListNumbers { get; } = [];
 
@@ -111,4 +127,27 @@ public sealed class QuotationDraft
     }
 
     public BvResult Calculate() => BvCalculator.Calculate(ToQuotationLines());
+
+    /// <summary>A snapshot of the draft as a saved quotation; only fraction lines with a selected item are included.</summary>
+    internal Quotation ToQuotation(Guid id, int number, DateTimeOffset savedAt) => new()
+    {
+        Id = id,
+        Number = number,
+        SavedAt = savedAt,
+        QuotationDate = QuotationDate,
+        Customer = new QuotationCustomer(CustomerName.Trim(), CvrNumber.Trim(), PickupAddress.Trim(), PickupPostalCode),
+        PreparedBy = PreparedBy.Trim(),
+        Comments = Comments.Trim(),
+        Segment = Segment,
+        Basis = Basis,
+        Fractions = [.. Fractions.Where(f => !string.IsNullOrWhiteSpace(f.ItemNumber)).Select(f => f.ToQuotedFraction())],
+        Result = Calculate(),
+    };
+
+    /// <summary>Remembers the saved quotation, so saving again replaces it instead of creating a new one.</summary>
+    internal void MarkSaved(Quotation quotation)
+    {
+        QuotationId = quotation.Id;
+        QuotationNumber = quotation.Number;
+    }
 }

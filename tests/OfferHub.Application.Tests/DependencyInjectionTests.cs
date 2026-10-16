@@ -11,6 +11,9 @@ public class DependencyInjectionTests
     {
         var services = new ServiceCollection();
         services.AddSingleton<IPriceListRepository>(new FakePriceListRepository());
+        services.AddSingleton<IQuotationRepository>(new FakeQuotationRepository());
+        services.AddSingleton<IQuotationPdfRenderer>(new FakePdfRenderer());
+        services.AddSingleton<IQuotationPdfStore>(new FakePdfStore());
 
         services.AddApplication();
 
@@ -18,5 +21,6 @@ public class DependencyInjectionTests
         using var scope = provider.CreateScope();
         Assert.NotNull(scope.ServiceProvider.GetService<PriceListAdministration>());
         Assert.NotNull(scope.ServiceProvider.GetService<PriceLookup>());
+        Assert.NotNull(scope.ServiceProvider.GetService<QuotationArchive>());
     }
 }

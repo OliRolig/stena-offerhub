@@ -20,6 +20,9 @@
     --oh-warning-bg: #fff8e6;
     --oh-warning-border: #f0d48a;
     --oh-warning-ink: #7a5300;
+    --oh-success-bg: #edf7f0;
+    --oh-success-border: #a9d5b5;
+    --oh-success-ink: #1d5c33;
     --oh-radius: 8px;
     --oh-radius-sm: 6px;
     --oh-shadow: 0 1px 2px rgba(16, 24, 40, 0.05);
@@ -192,6 +195,16 @@ input[type=number] {
     max-width: 60ch;
 }
 
+.page-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.page-actions .btn {
+    min-height: 44px;
+}
+
 /* ==========================================================================
    Panels (sections of a page)
    ========================================================================== */
@@ -314,6 +327,12 @@ input[type=number] {
     border: 1px solid var(--oh-warning-border);
 }
 
+.notice-success {
+    color: var(--oh-success-ink);
+    background: var(--oh-success-bg);
+    border: 1px solid var(--oh-success-border);
+}
+
 .notice .icon {
     flex: none;
     margin-top: 0.1rem;
@@ -363,6 +382,76 @@ input[type=number] {
 
 .btn-check:focus-visible + .chip {
     box-shadow: 0 0 0 3px rgba(30, 95, 153, 0.2);
+}
+
+/* ==========================================================================
+   Tables (lists of saved records)
+   ========================================================================== */
+.data-table {
+    width: 100%;
+    margin: 0;
+    font-size: 0.9375rem;
+    border-collapse: collapse;
+}
+
+.data-table th {
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--oh-subtle);
+    text-align: left;
+    padding: 0.75rem 1.25rem;
+    border-bottom: 1px solid var(--oh-border);
+    white-space: nowrap;
+}
+
+.data-table td {
+    padding: 0.85rem 1.25rem;
+    border-bottom: 1px solid var(--oh-border);
+    vertical-align: middle;
+}
+
+.data-table tr:last-child td {
+    border-bottom: 0;
+}
+
+.data-table .num {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.row-actions {
+    display: inline-flex;
+    gap: 0.5rem;
+}
+
+.data-table tbody tr:hover {
+    background: var(--oh-surface-muted);
+}
+
+/* ==========================================================================
+   Print: only the page content, on white paper. Screen-only parts use Bootstrap's d-print-none.
+   ========================================================================== */
+@page {
+    size: A4;
+    margin: 15mm 14mm;
+}
+
+@media print {
+    html, body {
+        background: #fff;
+    }
+
+    .app-main {
+        max-width: none;
+        padding: 0;
+    }
+
+    #blazor-error-ui {
+        display: none !important;
+    }
 }
 
 /* ==========================================================================
