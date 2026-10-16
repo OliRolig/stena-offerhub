@@ -9,4 +9,7 @@ public enum IconName
     Check,
     Alert,
     ArrowRight,
+    Save,
+    Printer,
+    Download,
 }

@@ -40,7 +40,19 @@ Solution skeleton exists (structure: see `docs/architecture.md`). Implemented so
 - Quotation page `/quotations/new` (`NewQuotation.razor`): customer with pickup address, and fraction lines
   that each hold their own container and transport (wish from Stena, Oct 2026), prices pre-filled
   (adjustable), live BV1/BV2/BV3. State lives in `Application/Quotations/QuotationDraft`; the page only binds
-  to it. Not saved yet, no PDF yet.
+  to it. Fields "Udarbejdet af" and "Bemærkninger og betingelser" go on the customer quotation.
+- Saved quotations: `Application/Quotations/QuotationArchive` saves a draft as a `Domain/Quotations/Quotation`
+  snapshot (prices, `PriceListVersionId` per fraction and BV as saved; numbered 1, 2, ...; saving the same draft
+  again replaces it), then the customer PDF. Ports `IQuotationRepository`, `IQuotationPdfStore` and
+  `IQuotationPdfRenderer`. `Infrastructure.FileSystem` writes `Tilbud 0001.json` and `Tilbud 0001 - <customer>.pdf`
+  per quotation (`Quotations:Storage` = `Folder`, `Quotations:Folder`); `InMemory` keeps them in memory. A locked PDF
+  (open in a viewer) does not stop the save; the page warns. Pages: `/quotations` (list), `/quotations/{id}` (customer
+  view, also printable) and `/quotations/{id}/pdf` (download). Saved quotations cannot be edited or reopened yet.
+- Customer PDF (`Infrastructure.QuestPdf/QuestPdfQuotationRenderer`): Stena Recycling's logo (from the quotation
+  workbook) and logo blue `#007DC5`, sections and links as on the workbook's "Tilbud til kunden" sheet; no cost
+  prices or BV. QuestPDF Community license: fine for this student prototype, production at Stena needs a paid license.
+- Local run from a folder: `scripts/local/publish-local.ps1 -Destination <folder>` publishes to `<folder>\app` and
+  copies `Start OfferHub.cmd`, which saves quotations in `<folder>\Gemte tilbud`.
 - Transport (`Domain/Transport/TransportTariff`): category → service as in the workbook; the item number
   follows from the distance band ("- 40 Km") or the postal-code zone ("Zoner liftbiler"/"Zoner k-bil").
   Catalogue and zones are generated from the workbook; prices in `SampleTransportTariff` are estimates.
@@ -80,12 +92,12 @@ Do not "fix" these formulas without agreement from Stena; cell references are no
 - `OfferHub.Domain` has **no** project or package dependencies.
 - `OfferHub.Application` defines repository interfaces (ports), e.g. `IPriceListRepository`,
   `IQuotationRepository`. It never references Infrastructure or Web.
-- Each data source is its own project: `OfferHub.Infrastructure.InMemory` (now),
-  `OfferHub.Infrastructure.Excel` (ClosedXML) or `OfferHub.Infrastructure.Sqlite` (EF Core) later.
+- Each data source is its own project: `OfferHub.Infrastructure.InMemory` (now), `OfferHub.Infrastructure.FileSystem`
+  (saved quotations), `OfferHub.Infrastructure.Excel` (ClosedXML) or `OfferHub.Infrastructure.Sqlite` (EF Core) later.
 - The data source is selected in **one place only**: DI registration in `OfferHub.Web/Program.cs`,
-  driven by the `DataSource` setting in `appsettings.json`.
+  driven by `DataSource` (price data) and `Quotations:Storage` (saved quotations) in `appsettings.json`.
 - Pricing maintenance (`Application/Pricing`) is separate from quotation creation (`Application/Quotations`).
-- `PriceListVersion` is immutable; a price change creates a new version. A `Quotation` stores the
+- `PriceListVersion` is immutable; a price change creates a new version. A `Quotation` stores, per fraction, the
   `PriceListVersionId` it was calculated on.
 - BV calculation is pure domain logic (no I/O); it must stay well under the 2-second requirement.
 - UI must be usable on a tablet (responsive layout, touch-friendly controls).
@@ -95,6 +107,7 @@ Do not "fix" these formulas without agreement from Stena; cell references are no
 The prototype should be close to reality, so real Stena data (fraction catalogue, prices) may be used in code.
 The GitHub repository must therefore stay private. Stena's workbooks and customer quotations are not committed:
 they live locally in the git-ignored `tidligere tilbud/` folder (e.g. the current quotation workbook).
+Quotations saved while developing land in the git-ignored `src/OfferHub.Web/saved-quotations/`.
 
 ## Code style
 

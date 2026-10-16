@@ -32,4 +32,7 @@ public sealed class ContainerDraftLine
 
     internal ContainerLine ToContainerLine() =>
         new(Description, Count, CustomerRentPerMonth, CostPerMonth);
+
+    internal QuotedContainer ToQuotedContainer() =>
+        new(ItemNumber, Description, Count, CustomerRentPerMonth, CostPerMonth);
 }
