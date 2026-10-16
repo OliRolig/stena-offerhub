@@ -1,0 +1,197 @@
+/* The customer-facing quotation: a sheet of paper on screen, plain A4 when printed. Stena Recycling's blue as in
+   the PDF (QuestPdfQuotationRenderer). */
+.quotation-document {
+    --stena-blue: #007dc5;
+    --stena-blue-tint: #eaf4fb;
+    background: var(--oh-surface);
+    border: 1px solid var(--oh-border);
+    border-radius: var(--oh-radius);
+    box-shadow: var(--oh-shadow);
+    padding: 2.5rem 2.75rem;
+    color: var(--oh-ink);
+    font-size: 0.9375rem;
+}
+
+.doc-header {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 1.5rem;
+    padding-bottom: 1.25rem;
+    border-bottom: 2px solid var(--stena-blue);
+}
+
+.doc-logo {
+    height: 64px;
+    width: auto;
+}
+
+.doc-title {
+    font-size: 1.75rem;
+    font-weight: 700;
+    color: var(--stena-blue);
+    text-align: right;
+    margin: 0 0 0.35rem;
+}
+
+.doc-facts {
+    display: grid;
+    grid-template-columns: auto auto;
+    gap: 0.2rem 1.25rem;
+    margin: 0;
+    font-size: 0.875rem;
+}
+
+.doc-facts div {
+    display: contents;
+}
+
+.doc-facts dt {
+    font-weight: 400;
+    color: var(--oh-muted);
+}
+
+.doc-facts dd {
+    margin: 0;
+    font-weight: 600;
+    text-align: right;
+}
+
+.doc-customer {
+    margin-top: 1.5rem;
+    line-height: 1.5;
+}
+
+.doc-customer-name {
+    font-weight: 600;
+}
+
+.doc-section {
+    margin-top: 1.75rem;
+    break-inside: avoid;
+}
+
+.doc-section-title {
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--stena-blue);
+    margin: 0 0 0.5rem;
+}
+
+.doc-table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.doc-table th {
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: #fff;
+    background: var(--stena-blue);
+    text-align: left;
+    padding: 0.45rem 0.5rem;
+}
+
+.doc-table tbody tr:nth-child(even) td {
+    background: var(--stena-blue-tint);
+}
+
+.doc-table td {
+    padding: 0.55rem 0.5rem;
+    border-bottom: 1px solid var(--oh-border);
+    vertical-align: top;
+}
+
+.doc-table tr {
+    break-inside: avoid;
+}
+
+.num {
+    text-align: right !important;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.doc-muted {
+    font-size: 0.8125rem;
+    color: var(--oh-muted);
+}
+
+.doc-total {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 1rem;
+    margin-top: 1.5rem;
+    padding: 0.9rem 1rem;
+    background: var(--stena-blue-tint);
+    border-left: 3px solid var(--stena-blue);
+    break-inside: avoid;
+}
+
+.doc-total-label {
+    font-weight: 600;
+}
+
+.doc-total-value {
+    font-size: 1.25rem;
+    font-weight: 700;
+    color: var(--stena-blue);
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.doc-comments {
+    white-space: pre-line;
+    margin: 0;
+}
+
+.doc-footer {
+    margin-top: 2rem;
+    font-size: 0.8125rem;
+    color: var(--oh-muted);
+}
+
+.internal-facts {
+    margin: 0;
+    display: grid;
+    gap: 0.75rem;
+    font-size: 0.875rem;
+}
+
+.internal-facts dt {
+    font-weight: 600;
+    color: var(--oh-muted);
+}
+
+.internal-facts dd {
+    margin: 0;
+}
+
+@media (max-width: 575.98px) {
+    .quotation-document {
+        padding: 1.25rem 1rem;
+    }
+}
+
+@media print {
+    .quotation-document {
+        border: 0;
+        border-radius: 0;
+        box-shadow: none;
+        padding: 0;
+        font-size: 10.5pt;
+    }
+
+    .doc-header,
+    .doc-table th,
+    .doc-table td,
+    .doc-total {
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+    }
+}

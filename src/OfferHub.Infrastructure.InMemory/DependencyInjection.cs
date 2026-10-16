@@ -1,10 +1,12 @@
 using Microsoft.Extensions.DependencyInjection;
 using OfferHub.Application.Containers;
 using OfferHub.Application.Pricing;
+using OfferHub.Application.Quotations;
 using OfferHub.Application.Sites;
 using OfferHub.Application.Transport;
 using OfferHub.Infrastructure.InMemory.Containers;
 using OfferHub.Infrastructure.InMemory.Pricing;
+using OfferHub.Infrastructure.InMemory.Quotations;
 using OfferHub.Infrastructure.InMemory.Sites;
 using OfferHub.Infrastructure.InMemory.Transport;
 
@@ -22,6 +24,14 @@ public static class DependencyInjection
         services.AddSingleton<IContainerTypeRepository>(_ => new InMemoryContainerTypeRepository(SampleContainerTypes.Create()));
         services.AddSingleton<ITransportTariffRepository>(_ => new InMemoryTransportTariffRepository(SampleTransportTariff.Create()));
         services.AddSingleton<IBranchRepository>(_ => new InMemoryBranchRepository(SampleBranches.Create()));
+        return services;
+    }
+
+    /// <summary>Keeps saved quotations in memory; they are lost when the application stops.</summary>
+    public static IServiceCollection AddInMemoryQuotations(this IServiceCollection services)
+    {
+        services.AddSingleton<IQuotationRepository, InMemoryQuotationRepository>();
+        services.AddSingleton<IQuotationPdfStore, InMemoryQuotationPdfStore>();
         return services;
     }
 }

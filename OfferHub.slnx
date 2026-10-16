@@ -5,7 +5,9 @@
     <Project Path="src/OfferHub.Infrastructure.InMemory/OfferHub.Infrastructure.InMemory.csproj" />
     <Project Path="src/OfferHub.Infrastructure.Adressevaelger/OfferHub.Infrastructure.Adressevaelger.csproj" />
     <Project Path="src/OfferHub.Infrastructure.GoogleMaps/OfferHub.Infrastructure.GoogleMaps.csproj" />
+    <Project Path="src/OfferHub.Infrastructure.FileSystem/OfferHub.Infrastructure.FileSystem.csproj" />
     <Project Path="src/OfferHub.Infrastructure.OpenRouteService/OfferHub.Infrastructure.OpenRouteService.csproj" />
+    <Project Path="src/OfferHub.Infrastructure.QuestPdf/OfferHub.Infrastructure.QuestPdf.csproj" />
     <Project Path="src/OfferHub.Web/OfferHub.Web.csproj" />
   </Folder>
   <Folder Name="/tests/">
@@ -14,6 +16,8 @@
     <Project Path="tests/OfferHub.Infrastructure.InMemory.Tests/OfferHub.Infrastructure.InMemory.Tests.csproj" />
     <Project Path="tests/OfferHub.Infrastructure.Adressevaelger.Tests/OfferHub.Infrastructure.Adressevaelger.Tests.csproj" />
     <Project Path="tests/OfferHub.Infrastructure.GoogleMaps.Tests/OfferHub.Infrastructure.GoogleMaps.Tests.csproj" />
+    <Project Path="tests/OfferHub.Infrastructure.FileSystem.Tests/OfferHub.Infrastructure.FileSystem.Tests.csproj" />
     <Project Path="tests/OfferHub.Infrastructure.OpenRouteService.Tests/OfferHub.Infrastructure.OpenRouteService.Tests.csproj" />
+    <Project Path="tests/OfferHub.Infrastructure.QuestPdf.Tests/OfferHub.Infrastructure.QuestPdf.Tests.csproj" />
   </Folder>
 </Solution>

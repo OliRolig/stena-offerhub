@@ -137,4 +137,7 @@ public sealed class TransportDraftLine
 
     internal TransportLine ToTransportLine() =>
         new(Description, TripsPerYear, CustomerPricePerTrip, CostPricePerTrip);
+
+    internal QuotedTransport ToQuotedTransport() =>
+        new(ItemNumber, Description, TripsPerYear, CustomerPricePerTrip, CostPricePerTrip, SuggestedCustomerPricePerTrip, DistanceKm);
 }
