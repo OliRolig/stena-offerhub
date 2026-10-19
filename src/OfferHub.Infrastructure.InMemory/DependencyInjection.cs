@@ -24,6 +24,7 @@ public static class DependencyInjection
         services.AddSingleton<IContainerTypeRepository>(_ => new InMemoryContainerTypeRepository(SampleContainerTypes.Create()));
         services.AddSingleton<ITransportTariffRepository>(_ => new InMemoryTransportTariffRepository(SampleTransportTariff.Create()));
         services.AddSingleton<IBranchRepository>(_ => new InMemoryBranchRepository(SampleBranches.Create()));
+        services.AddSingleton<IExternalReceiverRepository>(_ => new InMemoryExternalReceiverRepository(SampleExternalReceivers.Create()));
         return services;
     }
 

@@ -91,4 +91,16 @@ public class QuotationDraftPricingTests
 
         Assert.True(line.IsPriceMissing);
     }
+
+    [Fact]
+    public async Task AddFractionsAsync_SeveralFractions_AddsPricedLines()
+    {
+        var (pricing, draft) = Setup();
+
+        var lines = await pricing.AddFractionsAsync(draft, [new("F-100", "Cardboard"), new("F-200", "Plastic")]);
+
+        Assert.Equal(2, draft.Fractions.Count);
+        Assert.Equal([0.6m, 0.9m], lines.Select(l => l.CustomerPricePerKg));
+        Assert.All(lines, l => Assert.Equal(100, l.PriceListNumber));
+    }
 }

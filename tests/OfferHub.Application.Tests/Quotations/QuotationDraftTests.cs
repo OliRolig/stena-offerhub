@@ -1,7 +1,9 @@
 using OfferHub.Application.Maps;
 using OfferHub.Application.Quotations;
+using OfferHub.Application.Sites;
 using OfferHub.Domain.Containers;
 using OfferHub.Domain.Pricing;
+using OfferHub.Domain.Quotations;
 using OfferHub.Domain.Sites;
 using OfferHub.Domain.Transport;
 
@@ -285,14 +287,39 @@ public class QuotationDraftTests
     }
 
     [Fact]
-    public void ApplyDensityKeyFigure_CardboardFraction_PrefillsDensity()
+    public void ApplyDensityKeyFigure_CorrugatedCardboard_PrefillsGuidelineDensity()
+    {
+        var line = new FractionDraftLine { WasteStreamNumber = 4, ItemNumber = "436041", Description = "Bølgepap" };
+
+        line.ApplyDensityKeyFigure();
+
+        Assert.Equal(0.03m, line.DensityKgPerLiter);
+        Assert.True(line.DensityKeyFigure?.IsGuideline);
+        Assert.True(line.IsDensityFromKeyFigure);
+    }
+
+    [Fact]
+    public void ApplyDensityKeyFigure_MixedPaperAndCardboard_OffersFigureWithoutUsingIt()
     {
         var line = new FractionDraftLine { WasteStreamNumber = 4, ItemNumber = "436100", Description = "Blandet pap og papir" };
 
         line.ApplyDensityKeyFigure();
 
-        Assert.Equal(0.03m, line.DensityKgPerLiter);
+        Assert.Null(line.DensityKgPerLiter);
         Assert.Equal("Pap", line.DensityKeyFigure?.Name);
+        Assert.False(line.DensityKeyFigure?.IsGuideline);
+    }
+
+    [Fact]
+    public void UseDensityKeyFigure_UncertainFigure_UsesItAsDensity()
+    {
+        var line = new FractionDraftLine { WasteStreamNumber = 5, ItemNumber = "520010", Description = "ABS mix" };
+        line.ApplyDensityKeyFigure();
+
+        line.UseDensityKeyFigure();
+
+        Assert.Equal(0.03m, line.DensityKgPerLiter);
+        Assert.True(line.IsDensityFromKeyFigure);
     }
 
     private static readonly ContainerType _miniContainer = new("840585", "660 L minicontainer", 660m, 6, -66.54m, MaxLoadKg: 264m);
@@ -450,5 +477,127 @@ public class QuotationDraftTests
 
         Assert.Equal("834110", line.Transport.ItemNumber);
         Assert.Null(line.Transport.SuggestionReason);
+    }
+
+    private static readonly ExternalReceiver _receiver = new("Modtager A/S", "Vej 1, 4000 Roskilde", new(55.64, 12.08), [7], ["F-9"]);
+
+    [Fact]
+    public void AddFraction_NewLine_StenaCollectsByDefault()
+    {
+        var line = new QuotationDraft().AddFraction();
+
+        Assert.Equal(DeliveryMethod.StenaCollects, line.Delivery);
+        Assert.True(line.IsTransportMissing);
+    }
+
+    [Fact]
+    public void SetDelivery_CustomerDelivers_RemovesTransportFromCalculation()
+    {
+        var draft = new QuotationDraft();
+        var line = AddWorkbookLine(draft, 20_000m, distanceKm: 10m, trips: 4m);
+
+        line.SetDelivery(DeliveryMethod.CustomerDelivers, [_maxiContainer], _tariff, postalCode: null);
+
+        Assert.False(line.Transport.IsSelected);
+        Assert.False(line.IsTransportMissing);
+        Assert.Empty(draft.ToQuotationLines().Transports);
+        Assert.Single(draft.ToQuotationLines().Containers);
+    }
+
+    [Fact]
+    public void SetDelivery_BackToStenaCollects_SuggestsTransportForContainerAgain()
+    {
+        var line = new FractionDraftLine();
+        line.SetDelivery(DeliveryMethod.CustomerDelivers, [_maxiContainer], _tariff, postalCode: null);
+        line.SelectContainerType(_maxiContainer, _tariff, postalCode: null);
+        Assert.Null(line.Transport.Category);
+
+        line.SetDelivery(DeliveryMethod.StenaCollects, [_maxiContainer], _tariff, postalCode: null);
+
+        Assert.Equal(TransportCategory.HaulerAndCrane, line.Transport.Category);
+        Assert.Equal(Hauler, line.Transport.ServiceName);
+    }
+
+    [Fact]
+    public void SelectExternalReceiver_WithDistance_SendsFractionThereAndPicksDistanceBand()
+    {
+        var draft = new QuotationDraft();
+        draft.SetPickupAddress(_grenaaCustomer, [new(_grenaa, 4.3m, false)], _tariff);
+        var line = draft.AddFraction();
+        line.Transport.SelectCategory(TransportCategory.HaulerAndCrane, _tariff, draft.PickupPostalCode);
+        line.Transport.SelectService(Hauler, _tariff);
+
+        draft.SelectExternalReceiver(line, _receiver, new DestinationDistance(33m, IsEstimated: false), _tariff);
+
+        Assert.Null(line.ReceivingBranchCode);
+        Assert.Same(_receiver, line.ExternalReceiver);
+        Assert.Equal(33m, line.Transport.DistanceKm);
+        Assert.Equal("834160", line.Transport.ItemNumber);
+    }
+
+    [Fact]
+    public void SelectReceivingBranch_AfterExternalReceiver_RemovesReceiver()
+    {
+        var draft = new QuotationDraft();
+        draft.SetPickupAddress(_grenaaCustomer, [new(_grenaa, 4.3m, false)], _tariff);
+        var line = draft.AddFraction();
+        draft.SelectExternalReceiver(line, _receiver, null, _tariff);
+
+        draft.SelectReceivingBranch(line, "GRE", _tariff);
+
+        Assert.Null(line.ExternalReceiver);
+        Assert.Equal("GRE", line.ReceivingBranchCode);
+        Assert.Equal(4.3m, line.Transport.DistanceKm);
+    }
+
+    [Fact]
+    public void SetPickupAddress_LineWithExternalReceiver_KeepsReceiverButClearsDistance()
+    {
+        var draft = new QuotationDraft();
+        var line = draft.AddFraction();
+        draft.SelectExternalReceiver(line, _receiver, new DestinationDistance(33m, IsEstimated: false), _tariff);
+
+        draft.SetPickupAddress(_grenaaCustomer, [new(_grenaa, 4.3m, false)], _tariff);
+
+        Assert.Same(_receiver, line.ExternalReceiver);
+        Assert.Null(line.Transport.DistanceKm);
+        Assert.Equal(_grenaaCustomer.Location, draft.PickupLocation);
+    }
+
+    [Theory]
+    [InlineData("F-9", null, true)]
+    [InlineData("F-1", 7, true)]
+    [InlineData("F-1", 4, false)]
+    public void Accepts_ItemOrWasteStream_MatchesReceiverList(string itemNumber, int? wasteStream, bool expected)
+    {
+        Assert.Equal(expected, _receiver.Accepts(itemNumber, wasteStream));
+    }
+
+    [Fact]
+    public void AddFractions_SeveralFractions_AddsOneNamedLinePerFractionToNearestBranch()
+    {
+        var draft = new QuotationDraft();
+        draft.SetPickupAddress(_grenaaCustomer, [new(_grenaa, 4.3m, false)], _tariff);
+        var cardboard = new WasteStream(4, "Pap og papir");
+
+        var lines = draft.AddFractions([new("436041", "Bølgepap", cardboard), new("434010", "Nye Aviser", cardboard)]);
+
+        Assert.Equal(["Bølgepap (436041)", "Nye Aviser (434010)"], lines.Select(l => l.DisplayName));
+        Assert.All(lines, l => Assert.Equal(4, l.WasteStreamNumber));
+        Assert.All(lines, l => Assert.Equal("GRE", l.ReceivingBranchCode));
+        Assert.Equal(2, draft.Fractions.Count);
+    }
+
+    [Fact]
+    public void IsComplete_PricedFractionWithVolumeAndTransport_IsTrue()
+    {
+        var draft = new QuotationDraft();
+        var line = AddWorkbookLine(draft, 20_000m, distanceKm: 10m, trips: 4m);
+        line.ApplyPrice(Result(customerPrice: 1m));
+
+        Assert.True(line.IsComplete);
+
+        line.Transport.SelectCategory(null, _tariff, postalCode: null);
+        Assert.False(line.IsComplete);
     }
 }

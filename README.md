@@ -25,6 +25,11 @@ Working so far (see [CLAUDE.md](CLAUDE.md) for details):
   item numbers (described below).
 - Saving quotations (`/quotations`): each save also writes the customer PDF in Stena Recycling's design (logo, Stena
   blue), ready to e-mail; it can be downloaded again from the quotation. Saved quotations cannot be edited yet.
+- From the user group meeting (21.10.2026): several price lists per customer with the price list number on every
+  price, an overview of the fraction lines grouped by waste stream, adding several fractions at once, "Stena henter"
+  as the default delivery, placement and emptying (fixed or on demand) per container, external receivers, only the
+  container sizes in use (240/660/1100 L), only reliable bulk densities pre-filled, and three quotation formats to
+  compare (see below).
 - Not yet: editing saved quotations, fees, price list maintenance UI.
 
 ## Prerequisites
@@ -201,8 +206,9 @@ the sales representative chose by hand is not overwritten.
 | Data | Source | Real or estimated |
 |---|---|---|
 | Fraction catalogue (718 item numbers, waste streams) | Workbook sheet "Opdatering 05.24" → `FractionCatalogue` | Real |
-| Fraction prices | Stena's export "Priser og prislister" (12.10.26) → `StenaPrices.csv` → `StenaPriceLists` | Real; per fraction the newest price across all price lists (tie: list 4, then lowest number). **Assumption:** terminal price = list 4, branch price = list 6, same price for segments A-D |
-| Container sizes and Stena's monthly rent | "Kapacitet_og_enhed_opdateret" → `SampleContainerTypes` | Real |
+| Fraction prices | Stena's export "Priser og prislister" (12.10.26) → `StenaPrices.csv` → `StenaPriceLists` | Real; every price list in the export (about 1,100). The sales rep adds the customer's lists; each fraction gets its price from the first list (lowest number) that has it, otherwise from list 15000. **Assumption:** terminal price = list 4, branch price = list 6, same price for segments A-D |
+| Container sizes and Stena's monthly rent | "Kapacitet_og_enhed_opdateret" → `SampleContainerTypes` | Real; minicontainers only 240, 660 and 1100 L (the sizes in use, user group 21.10.2026) |
+| External receivers | `SampleExternalReceivers` | **Empty** until Stena sends its list of receivers and which items go where; until then the receiver and its address are typed on the fraction line |
 | Container weight limits | `SampleContainerTypes` | **Assumption:** mini 0.4 kg/L (EN 840), maxi 10 t, midi none |
 | Transport item numbers, distance bands | Workbook sheet "Opdatering 05.24" → `TransportCatalogue` | Real |
 | Transport zones per postal code | Workbook sheets "Zoner k-bil" and "Zoner liftbiler" → `PostalCodeZones` | Real |
@@ -225,11 +231,27 @@ so a density that is half of the real one gives twice the volume and a much too 
   (baled, flattened or loose) can weigh very differently.
 - **Metals, hazardous waste, electronics and batteries have no key figure**: the sales representative must
   enter a density, otherwise there is no suggestion.
-- The page shows which key figure was used (e.g. *"Nøgletal for pap: 0,03 kg/L"*); the field can always be
-  changed.
+- The user group (21.10.2026) found the figures usable only for uniform fractions. So only **corrugated cardboard,
+  newspapers and office paper** (not baled or shredded) are pre-filled, as *"vejledende"*. For the other fractions
+  the figure is shown as *"usikkert"* and is only used when the sales representative clicks "Brug … som
+  udgangspunkt".
+- The field can always be changed, and the suggestion says which density it is based on.
 
 **To do with Stena:** collect realistic densities per fraction for industrial customers (and confirm the weight
 limits and the vehicle rules above), so the suggestions can be trusted without manual correction.
+
+### 4. Quotation formats
+
+The user group asked for two or three formats of the customer's quotation to compare (21.10.2026). The sales
+representative picks one under *"Til kunden"*; on a saved quotation all three can be viewed and downloaded as PDF
+(`/quotations/{id}?layout=…`, `/quotations/{id}/pdf?layout=…`). `CustomerDocument` builds the tables, so the
+page and the PDF always show the same.
+
+| Format | Content | For |
+|---|---|---|
+| Pr. fraktion | Each fraction, then its containers (with placement) and emptyings (fixed or on demand), with a subtotal | Anne's suggestion: fraction first |
+| Samlet pr. affaldsstrøm | Fractions per waste stream; containers summed per size and emptyings per service | Long quotations (about 30 lines) on few pages |
+| Fraktioner, materiel og transport hver for sig | One table each, as in the workbook's price appendix | The format used until now (and for older saved quotations) |
 
 ## Folder structure
 

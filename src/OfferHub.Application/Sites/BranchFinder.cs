@@ -27,6 +27,18 @@ public sealed class BranchFinder(IBranchRepository branches, IRouteDistanceServi
             .OrderBy(d => d.DistanceKm)];
     }
 
+    /// <summary>
+    /// The driving distance from the pickup address to another destination, e.g. an external receiver; estimated from
+    /// the straight line when no route is found.
+    /// </summary>
+    public async Task<DestinationDistance> FindDistanceAsync(GeoPoint pickupLocation, GeoPoint destination, CancellationToken cancellationToken = default)
+    {
+        var driving = await routes.GetDrivingDistancesKmAsync(pickupLocation, [destination], cancellationToken);
+        return driving.Count > 0 && driving[0] is { } km
+            ? new DestinationDistance(Math.Round(km, 1), IsEstimated: false)
+            : new DestinationDistance(Estimate(pickupLocation, destination), IsEstimated: true);
+    }
+
     private static decimal Estimate(GeoPoint from, GeoPoint to) =>
         Math.Round((decimal)from.StraightLineKmTo(to) * RoadFactor, 1);
 }

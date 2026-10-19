@@ -15,6 +15,7 @@
 @inject IContainerTypeRepository ContainerTypes
 @inject ITransportTariffRepository TransportTariffs
 @inject IBranchRepository Branches
+@inject IExternalReceiverRepository ExternalReceivers
 @inject BranchFinder BranchFinder
 @inject IAddressSearch Addresses
 @inject QuotationArchive Archive
@@ -25,7 +26,7 @@
     <div>
         <p class="page-eyebrow">Tilbud</p>
         <h1 class="page-title">@(_draft.QuotationNumber is { } number ? $"Tilbud nr. {number}" : "Nyt tilbud")</h1>
-        <p class="page-subtitle">Priserne er de seneste fra Stenas prislister og kan justeres. BV opdateres, mens du skriver.</p>
+        <p class="page-subtitle">Priserne hentes fra kundens prislister og kan justeres. BV opdateres, mens du skriver.</p>
     </div>
     <div class="page-actions">
         @if (_saved is not null)
@@ -78,8 +79,18 @@ else if (!_draft.CanBeSaved)
 }
 
 <div class="row g-4 quotation-page">
-    <div class="col-xl-4 order-last bv-summary-col">
-        <BvSummary Result="_result" />
+    @* Wide screens: result and the overview of all fraction lines stay beside the form (left menu). Tablets: the
+       result is pinned to the bottom of the screen and the overview sits above the fractions. *@
+    <div class="col-xl-4 order-last order-xl-first bv-summary-col">
+        <div class="side-stack">
+            <BvSummary Result="_result" />
+            <nav class="panel fraction-overview d-none d-xl-block" aria-label="Overblik over fraktioner">
+                <div class="panel-header">
+                    <h2 class="panel-title">Overblik <span class="count-badge">@_draft.Fractions.Count</span></h2>
+                </div>
+                @Overview()
+            </nav>
+        </div>
     </div>
 
     <div class="col-xl-8">
@@ -87,7 +98,7 @@ else if (!_draft.CanBeSaved)
             <div class="panel-header">
                 <div>
                     <h2 class="panel-title">Kunde</h2>
-                    <p class="panel-description">Beregningsgrundlaget bestemmer kostprisen. Adressen bestemmer filial og afstand.</p>
+                    <p class="panel-description">Prislisterne bestemmer priserne. Adressen bestemmer filial og afstand.</p>
                 </div>
             </div>
             <div class="panel-body">
@@ -106,7 +117,7 @@ else if (!_draft.CanBeSaved)
                         <div class="form-text">
                             @if (!Addresses.IsAvailable)
                             {
-                                <text>Adressesøgning er ikke sat op – vælg filial og angiv afstand på hver fraktion.</text>
+                                <text>Adressesøgning er ikke sat op – vælg modtager og angiv afstand på hver fraktion.</text>
                             }
                             else if (_draft.NearestBranch is { } nearest)
                             {
@@ -116,6 +127,41 @@ else if (!_draft.CanBeSaved)
                             {
                                 <text>Vælg en adresse fra listen, så findes nærmeste filial og afstanden automatisk.</text>
                             }
+                        </div>
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label" for="price-list">Kundens prislister</label>
+                        <div class="price-list-picker">
+                            <input id="price-list" class="form-control tabular" inputmode="numeric" list="price-list-options" autocomplete="off"
+                                   placeholder="Prislistenr., fx 33" @bind="_priceListInput" @bind:event="oninput" @onkeydown="OnPriceListKeyDownAsync" />
+                            <datalist id="price-list-options">
+                                @foreach (var option in _priceListOptions)
+                                {
+                                    <option value="@option.Number">@option.Name · @option.FractionCount fraktioner</option>
+                                }
+                            </datalist>
+                            <button type="button" class="btn btn-secondary-outline" @onclick="AddPriceListAsync">
+                                <Icon Name="IconName.Plus" /> Tilføj
+                            </button>
+                        </div>
+                        @if (_priceListError is not null)
+                        {
+                            <div class="form-text text-danger">@_priceListError</div>
+                        }
+                        @if (_draft.AssignedPriceListNumbers.Count > 0)
+                        {
+                            <div class="assigned-price-lists">
+                                @foreach (var listNumber in _draft.AssignedPriceListNumbers.Order())
+                                {
+                                    <button type="button" class="chip" title="Fjern prisliste @listNumber" @onclick="() => RemovePriceListAsync(listNumber)">
+                                        <span class="chip-number">@listNumber</span> @PriceListName(listNumber) <span aria-hidden="true">×</span>
+                                    </button>
+                                }
+                            </div>
+                        }
+                        <div class="form-text">
+                            Tilføj alle prislister, kunden skal have (fx fraktioner og transport). Hver fraktion får prisen fra
+                            den første liste (laveste nr.), der har den; ellers fra standardlisten @PriceListRules.DefaultPriceListNumber.
                         </div>
                     </div>
                     <div class="col-6 col-md-3">
@@ -142,16 +188,85 @@ else if (!_draft.CanBeSaved)
             </div>
         </section>
 
+        @if (_draft.Fractions.Count > 1)
+        {
+            <details class="panel fraction-overview mb-4 d-xl-none">
+                <summary class="panel-header">
+                    <h2 class="panel-title">Overblik <span class="count-badge">@_draft.Fractions.Count</span></h2>
+                </summary>
+                @Overview()
+            </details>
+        }
+
         <section class="panel mb-4">
             <div class="panel-header">
                 <div>
                     <h2 class="panel-title">Fraktioner <span class="count-badge">@_draft.Fractions.Count</span></h2>
                     <p class="panel-description">Hver fraktion gøres færdig med mængde, pris, container og kørsel. Negativt beløb = kunden betaler (som i Excel-arket).</p>
                 </div>
-                <button type="button" class="btn btn-secondary-outline" @onclick="AddFraction">
-                    <Icon Name="IconName.Plus" /> Tilføj fraktion
-                </button>
+                <div class="panel-actions">
+                    <button type="button" class="btn btn-secondary-outline" @onclick="ToggleBulkAdd">
+                        <Icon Name="IconName.Plus" /> Tilføj flere
+                    </button>
+                    <button type="button" class="btn btn-secondary-outline" @onclick="AddFraction">
+                        <Icon Name="IconName.Plus" /> Tilføj fraktion
+                    </button>
+                </div>
             </div>
+
+            @if (_isBulkAddOpen)
+            {
+                <div class="bulk-add">
+                    <div class="row g-3">
+                        <div class="col-md-5">
+                            <label class="form-label" for="bulk-stream">Affaldsstrøm</label>
+                            <select id="bulk-stream" class="form-select" @bind="_bulkStream" @bind:after="() => _bulkSelected.Clear()">
+                                <option value="">Vælg affaldsstrøm …</option>
+                                @foreach (var stream in _wasteStreams)
+                                {
+                                    <option value="@stream.Number">@stream.Name</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="col-md-7">
+                            <label class="form-label" for="bulk-search">Søg</label>
+                            <input id="bulk-search" class="form-control" placeholder="Fraktion eller varenr." @bind="_bulkSearch" @bind:event="oninput" />
+                        </div>
+                    </div>
+                    @if (_bulkStream is not null)
+                    {
+                        var candidates = BulkCandidates().ToList();
+                        <ul class="bulk-add-list">
+                            @foreach (var fraction in candidates)
+                            {
+                                var id = $"bulk-{fraction.ItemNumber}";
+                                var isAdded = _draft.Fractions.Any(f => f.ItemNumber == fraction.ItemNumber);
+                                <li>
+                                    <input id="@id" type="checkbox" class="form-check-input" checked="@_bulkSelected.Contains(fraction.ItemNumber)"
+                                           @onchange="e => ToggleBulkSelection(fraction.ItemNumber, e)" />
+                                    <label for="@id">
+                                        @fraction.Description <span class="tabular text-muted">(@fraction.ItemNumber)</span>
+                                        @if (isAdded)
+                                        {
+                                            <span class="status-label">På tilbuddet</span>
+                                        }
+                                    </label>
+                                </li>
+                            }
+                            @if (candidates.Count == 0)
+                            {
+                                <li class="form-text">Ingen fraktioner matcher søgningen.</li>
+                            }
+                        </ul>
+                    }
+                    <div class="bulk-add-actions">
+                        <button type="button" class="btn btn-primary" disabled="@(_bulkSelected.Count == 0)" @onclick="AddSelectedFractionsAsync">
+                            <Icon Name="IconName.Plus" /> Tilføj valgte (@_bulkSelected.Count)
+                        </button>
+                        <button type="button" class="btn btn-secondary-outline" @onclick="ToggleBulkAdd">Luk</button>
+                    </div>
+                </div>
+            }
 
             @if (_draft.Fractions.Count == 0)
             {
@@ -164,18 +279,37 @@ else if (!_draft.CanBeSaved)
                 var p = $"fraction-{index}";
                 var transport = line.Transport;
                 var container = line.Container;
-                <div class="line-item" @key="line">
-                    <div class="line-item-header">
-                        <span class="line-item-index">Fraktion @(index + 1)@(string.IsNullOrEmpty(line.Description) ? "" : $" · {line.Description}")</span>
+                var isExpanded = _expanded.Contains(line);
+                <div class="line-item @(isExpanded ? "" : "line-item-collapsed")" @key="line">
+                    <div class="line-item-header" id="@p" tabindex="-1" @ref="_lineHeaders[line]">
+                        <button type="button" class="line-item-toggle" aria-expanded="@isExpanded" aria-controls="@($"{p}-body")" @onclick="() => ToggleLine(line)">
+                            <span class="line-item-chevron" aria-hidden="true">@(isExpanded ? "▾" : "▸")</span>
+                            <span class="line-item-index">@(index + 1). @line.DisplayName</span>
+                        </button>
+                        @if (line.PriceListNumber is { } priceList)
+                        {
+                            <span class="status-label" title="Prisen kommer fra prisliste @priceList">Prisliste @priceList</span>
+                        }
                         @if (line.IsPriceAdjusted || transport.IsPriceAdjusted)
                         {
                             <span class="status-label status-label-warning">Pris justeret</span>
+                        }
+                        @if (line.HasFraction && !line.IsComplete)
+                        {
+                            <span class="status-label status-label-warning">Mangler: @MissingText(line)</span>
                         }
                         <button type="button" class="btn btn-ghost-danger" @onclick="() => RemoveFraction(line)">
                             <Icon Name="IconName.Trash" /> Fjern
                         </button>
                     </div>
 
+                    @if (!isExpanded)
+                    {
+                        <div class="line-item-summary">@LineSummary(line)</div>
+                    }
+                    else
+                    {
+                    <div id="@($"{p}-body")">
                     @* 1. Fraction: what, how much and at which price. *@
                     <div class="row g-3">
                         <div class="col-md-4">
@@ -215,14 +349,14 @@ else if (!_draft.CanBeSaved)
                                 <span class="input-group-text">kr./kg</span>
                                 @if (line.IsPriceAdjusted)
                                 {
-                                    <button type="button" class="btn btn-secondary-outline" title="Brug seneste pris" aria-label="Nulstil til seneste pris" @onclick="() => ResetPrice(line)">
+                                    <button type="button" class="btn btn-secondary-outline" title="Brug prislistens pris" aria-label="Nulstil til prislistens pris" @onclick="() => ResetPrice(line)">
                                         <Icon Name="IconName.Reset" />
                                     </button>
                                 }
                             </div>
                             @if (line.SuggestedCustomerPricePerKg is { } suggested)
                             {
-                                <div class="form-text">Seneste pris: @DisplayFormat.Number(suggested, 2) kr./kg</div>
+                                <div class="form-text">Prisliste @line.PriceListNumber: @DisplayFormat.Price(suggested) kr./kg</div>
                             }
                         </div>
                         <div class="col-sm-6 col-md-4">
@@ -236,7 +370,7 @@ else if (!_draft.CanBeSaved)
                             <div class="form-check form-switch">
                                 <input class="form-check-input" type="checkbox" role="switch" id="@($"{p}-moved")"
                                        @bind="line.IsMovedBetweenSites" @bind:after="Recalculate" />
-                                <label class="form-check-label" for="@($"{p}-moved")">Modtages på filial og flyttes til terminal</label>
+                                <label class="form-check-label" for="@($"{p}-moved")">Intern transport: modtages på filial og køres videre til terminal</label>
                             </div>
                         </div>
                         @if (line.IsMovedBetweenSites)
@@ -256,21 +390,21 @@ else if (!_draft.CanBeSaved)
                     {
                         <div class="notice notice-warning mt-3">
                             <Icon Name="IconName.Alert" />
-                            <span>Der er ingen pris for denne fraktion på tilbudsdatoen.</span>
+                            <span>Ingen af kundens prislister (eller standardlisten) har en pris for denne fraktion på tilbudsdatoen.</span>
                         </div>
                     }
 
-                    @* 2. Container: suggestion from volume and density, then the chosen container. *@
+                    @* 2. Container: suggestion from volume and density, then the chosen container, where it stands and how it is emptied. *@
                     <div class="sub-section">
                         <h3 class="sub-section-title">Container</h3>
-                        @if (!string.IsNullOrEmpty(line.ItemNumber))
+                        @if (line.HasFraction)
                         {
                             var suggestions = line.SuggestContainers(_containerTypes, _tariff, _draft.PickupPostalCode);
                             <div class="row g-3">
                                 <div class="col-sm-6 col-md-4">
                                     <label class="form-label" for="@($"{p}-pickup")">Tømning</label>
                                     <select id="@($"{p}-pickup")" class="form-select" @bind="line.Pickup">
-                                        <option value="@PickupFrequency.OnDemand">Efter bestilling (når fuld)</option>
+                                        <option value="@PickupFrequency.OnDemand">Ved tilkald (når fuld)</option>
                                         <option value="@PickupFrequency.TwiceWeekly">Fast: 2 gange om ugen</option>
                                         <option value="@PickupFrequency.Weekly">Fast: hver uge</option>
                                         <option value="@PickupFrequency.EveryOtherWeek">Fast: hver 14. dag</option>
@@ -288,15 +422,17 @@ else if (!_draft.CanBeSaved)
                                 <div class="col-md-4">
                                     <label class="form-label" for="@($"{p}-density")">Vægtfylde</label>
                                     <div class="input-group">
-                                        <input id="@($"{p}-density")" type="number" min="0" step="0.01" inputmode="decimal" class="form-control num" placeholder="Ukendt"
+                                        <input id="@($"{p}-density")" type="number" min="0" step="0.01" inputmode="decimal" class="form-control num" placeholder="Angiv"
                                                @bind="line.DensityKgPerLiter" />
                                         <span class="input-group-text">kg/L</span>
                                     </div>
-                                    <div class="form-text">
-                                        @(line.DensityKeyFigure is { } keyFigure
-                                            ? $"Nøgletal for {keyFigure.Name.ToLowerInvariant()}: {DisplayFormat.Number(keyFigure.KgPerLiter, 2)} kg/L"
-                                            : "Intet nøgletal for fraktionen – angiv vægtfylde")
-                                    </div>
+                                    <div class="form-text">@DensityHint(line)</div>
+                                    @if (line.DensityKeyFigure is { IsGuideline: false } uncertain && !line.IsDensityFromKeyFigure)
+                                    {
+                                        <button type="button" class="btn btn-link btn-sm p-0" @onclick="() => line.UseDensityKeyFigure()">
+                                            Brug @DisplayFormat.Number(uncertain.KgPerLiter, 2) kg/L som udgangspunkt
+                                        </button>
+                                    }
                                 </div>
                             </div>
 
@@ -304,12 +440,20 @@ else if (!_draft.CanBeSaved)
                             {
                                 <div class="advice-list">
                                     <div class="advice-heading">
-                                        Forslag – billigst samlet pr. år (leje + tømninger)
-                                        @if (line.IsEmptyingCostEstimated(_draft.PickupPostalCode))
+                                        @(line.Delivery == DeliveryMethod.CustomerDelivers ? "Forslag – billigst leje pr. år" : "Forslag – billigst samlet pr. år (leje + tømninger)")
+                                        @if (line.Delivery == DeliveryMethod.StenaCollects && line.IsEmptyingCostEstimated(_draft.PickupPostalCode))
                                         {
                                             <span class="advice-estimate">· tømningspris anslået, til adresse og afstand er kendt</span>
                                         }
                                     </div>
+                                    @if (!line.IsDensityFromKeyFigure || line.DensityKeyFigure is not { IsGuideline: true })
+                                    {
+                                        <div class="advice-meta mb-2">Bygger på vægtfylden @DisplayFormat.Number(line.DensityKgPerLiter ?? 0, 2) kg/L, som du har angivet.</div>
+                                    }
+                                    else
+                                    {
+                                        <div class="advice-meta mb-2">Bygger på en vejledende vægtfylde – ret den, hvis kundens materiale er anderledes.</div>
+                                    }
                                     @foreach (var option in suggestions.Take(3))
                                     {
                                         var isBest = ReferenceEquals(option, suggestions[0]) && option.IsWithinLimits;
@@ -334,7 +478,11 @@ else if (!_draft.CanBeSaved)
                                                     @(line.Pickup == PickupFrequency.OnDemand
                                                         ? $"Fuld ca. {option.EmptyingsPerYear} gange om året"
                                                         : $"{option.EmptyingsPerYear} tømninger om året · ca. {DisplayFormat.Number(option.FillShare * 100)} % fyldt")
-                                                    · leje @DisplayFormat.Kroner(option.AnnualRent) + tømning @DisplayFormat.Kroner(option.AnnualEmptyingCost)
+                                                    · leje @DisplayFormat.Kroner(option.AnnualRent)
+                                                    @if (line.Delivery == DeliveryMethod.StenaCollects)
+                                                    {
+                                                        <text>+ tømning @DisplayFormat.Kroner(option.AnnualEmptyingCost)</text>
+                                                    }
                                                     = <strong>@DisplayFormat.Kroner(option.AnnualTotalCost) pr. år</strong>
                                                 </div>
                                             </div>
@@ -372,6 +520,11 @@ else if (!_draft.CanBeSaved)
                                     <input id="@($"{p}-count")" type="number" min="0" step="1" inputmode="numeric" class="form-control num"
                                            @bind="container.Count" @bind:after="Recalculate" />
                                 </div>
+                                <div class="col-12">
+                                    <label class="form-label" for="@($"{p}-placement")">Placering hos kunden</label>
+                                    <input id="@($"{p}-placement")" class="form-control" placeholder="Fx bygning AA, ved port 1"
+                                           @bind="container.Placement" />
+                                </div>
                                 <div class="col-sm-6">
                                     <label class="form-label" for="@($"{p}-rent")">Kundeleje pr. måned</label>
                                     <div class="input-group">
@@ -391,118 +544,183 @@ else if (!_draft.CanBeSaved)
                         </div>
                     </div>
 
-                    @* 3. Transport: receiving branch, then category and service; distance or zone picks the item number. *@
+                    @* 3. Transport: Stena collects (default) or the customer delivers; then the receiver (branch or external),
+                       category and service; distance or zone picks the item number. *@
                     <div class="sub-section">
                         <h3 class="sub-section-title">Kørsel</h3>
+                        <div class="delivery-choice mb-3" role="radiogroup" aria-label="Levering">
+                            <input type="radio" class="btn-check" name="@($"{p}-delivery")" id="@($"{p}-collects")"
+                                   checked="@(line.Delivery == DeliveryMethod.StenaCollects)" @onchange="() => OnDeliverySelected(line, DeliveryMethod.StenaCollects)" />
+                            <label class="chip" for="@($"{p}-collects")"><Icon Name="IconName.Check" Class="chip-check" /> Stena henter</label>
+                            <input type="radio" class="btn-check" name="@($"{p}-delivery")" id="@($"{p}-delivers")"
+                                   checked="@(line.Delivery == DeliveryMethod.CustomerDelivers)" @onchange="() => OnDeliverySelected(line, DeliveryMethod.CustomerDelivers)" />
+                            <label class="chip" for="@($"{p}-delivers")"><Icon Name="IconName.Check" Class="chip-check" /> Kunden leverer selv</label>
+                        </div>
+
                         <div class="row g-3">
                             <div class="col-md-6">
-                                <label class="form-label" for="@($"{p}-branch")">Modtagende filial</label>
-                                <select id="@($"{p}-branch")" class="form-select" value="@(line.ReceivingBranchCode ?? "")" @onchange="e => OnBranchSelected(line, e)">
-                                    <option value="">Vælg filial …</option>
-                                    @foreach (var branch in BranchOptions())
-                                    {
-                                        <option value="@branch.Code">@BranchLabel(branch)</option>
-                                    }
-                                </select>
-                            </div>
-                            <div class="col-md-6">
-                                <label class="form-label" for="@($"{p}-category")">Kørselstype</label>
-                                <select id="@($"{p}-category")" class="form-select" value="@(transport.Category?.ToString() ?? "")" @onchange="e => OnTransportCategorySelected(line, e)">
-                                    <option value="">Ingen kørsel</option>
-                                    @foreach (var category in Enum.GetValues<TransportCategory>())
-                                    {
-                                        <option value="@category">@CategoryName(category)</option>
-                                    }
-                                </select>
-                            </div>
-                            @if (transport.Category is { } selectedCategory)
-                            {
-                                var hasBands = _tariff.HasDistanceBands(selectedCategory, transport.ServiceName);
-                                var hasZones = _tariff.HasZones(selectedCategory, transport.ServiceName);
-                                <div class="col-12">
-                                    <label class="form-label" for="@($"{p}-service")">Ydelse</label>
-                                    <select id="@($"{p}-service")" class="form-select" value="@transport.ServiceName" @onchange="e => OnTransportServiceSelected(line, e)">
-                                        <option value="">Vælg ydelse …</option>
-                                        @foreach (var service in _tariff.GetServiceNames(selectedCategory))
+                                <label class="form-label" for="@($"{p}-receiver")">@(line.Delivery == DeliveryMethod.CustomerDelivers ? "Leveres til" : "Køres til")</label>
+                                <select id="@($"{p}-receiver")" class="form-select" value="@ReceiverValue(line)" @onchange="e => OnReceiverSelectedAsync(line, e)">
+                                    <option value="">Vælg modtager …</option>
+                                    <optgroup label="Stena-filialer">
+                                        @foreach (var branch in BranchOptions())
                                         {
-                                            <option value="@service">@service</option>
+                                            <option value="@($"{BranchPrefix}{branch.Code}")">@BranchLabel(branch)</option>
+                                        }
+                                    </optgroup>
+                                    <optgroup label="Eksterne modtagere">
+                                        @foreach (var (receiver, receiverIndex) in ReceiverOptions(line))
+                                        {
+                                            <option value="@($"{ReceiverPrefix}{receiverIndex}")">@receiver.Name@(receiver.Accepts(line.ItemNumber, line.WasteStreamNumber) ? " – tager fraktionen" : "")</option>
+                                        }
+                                        @if (line.ExternalReceiver is { } typed && !_receivers.Contains(typed))
+                                        {
+                                            <option value="@TypedReceiver">@typed.Name (@typed.Address)</option>
+                                        }
+                                        <option value="@OtherReceiver">Anden ekstern modtager …</option>
+                                    </optgroup>
+                                </select>
+                            </div>
+                            @if (line.Delivery == DeliveryMethod.StenaCollects)
+                            {
+                                <div class="col-md-6">
+                                    <label class="form-label" for="@($"{p}-category")">Kørselstype</label>
+                                    <select id="@($"{p}-category")" class="form-select" value="@(transport.Category?.ToString() ?? "")" @onchange="e => OnTransportCategorySelected(line, e)">
+                                        <option value="">Vælg kørselstype …</option>
+                                        @foreach (var category in Enum.GetValues<TransportCategory>())
+                                        {
+                                            <option value="@category">@CategoryName(category)</option>
                                         }
                                     </select>
-                                    @if (transport.SuggestionReason is { } reason)
-                                    {
-                                        <div class="form-text">Valgt ud fra containeren: @reason – kan ændres</div>
-                                    }
                                 </div>
-                                @if (hasBands)
-                                {
-                                    <div class="col-sm-6">
-                                        <label class="form-label" for="@($"{p}-distance")">Afstand til filial</label>
-                                        <div class="input-group">
-                                            <input id="@($"{p}-distance")" type="number" min="0" step="1" inputmode="decimal" class="form-control num" placeholder="Angiv km"
-                                                   @bind="transport.DistanceKm" @bind:after="() => OnTransportChanged(line)" />
-                                            <span class="input-group-text">km</span>
-                                        </div>
-                                        <div class="form-text">@DistanceSource(line)</div>
-                                    </div>
-                                }
-                                @if (hasZones)
-                                {
-                                    <div class="col-sm-6">
-                                        <label class="form-label" for="@($"{p}-zone")">Zone</label>
-                                        <select id="@($"{p}-zone")" class="form-select" @bind="transport.Zone" @bind:after="() => OnTransportChanged(line)">
-                                            <option value="">Vælg zone …</option>
-                                            @foreach (var zone in _tariff.GetVariants(selectedCategory, transport.ServiceName).Select(v => v.Zone).OfType<int>().Distinct().Order())
-                                            {
-                                                <option value="@zone">Zone @zone</option>
-                                            }
-                                        </select>
-                                        <div class="form-text">
-                                            @(_draft.PickupPostalCode is { } code && _tariff.FindZone(selectedCategory, code) is { } found
-                                                ? $"Postnr. {code} ligger i zone {found}"
-                                                : "Zonen kunne ikke findes ud fra adressen – vælg zone")
-                                        </div>
-                                    </div>
-                                }
+                            }
+                            @if (_receiverInputs.TryGetValue(line, out var receiverInput))
+                            {
+                                <div class="col-md-6">
+                                    <label class="form-label" for="@($"{p}-receiver-name")">Modtagerens navn</label>
+                                    <input id="@($"{p}-receiver-name")" class="form-control" placeholder="Fx firma og by" @bind="receiverInput.Name" @bind:event="oninput" />
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label" for="@($"{p}-receiver-address")">Modtagerens adresse</label>
+                                    <AddressSearch Id="@($"{p}-receiver-address")" @bind-Value="receiverInput.Address" OnAddressSelected="a => receiverInput.Resolved = a" />
+                                </div>
+                                <div class="col-12">
+                                    <button type="button" class="btn btn-secondary-outline" disabled="@(!receiverInput.IsComplete)" @onclick="() => UseTypedReceiverAsync(line, receiverInput)">
+                                        <Icon Name="IconName.Check" /> Brug modtager
+                                    </button>
+                                    <span class="form-text ms-2">
+                                        @(receiverInput.Resolved is null || _draft.PickupLocation is null
+                                            ? "Afstanden kan ikke beregnes uden adresser fra adressesøgningen – angiv den selv."
+                                            : "Køreafstanden fra afhentningsadressen beregnes automatisk.")
+                                    </span>
+                                </div>
                             }
                         </div>
 
-                        @if (transport.IsSelected)
+                        @if (line.Delivery == DeliveryMethod.CustomerDelivers)
                         {
-                            <div class="selected-item">Varenr. @transport.ItemNumber · @transport.Description</div>
-                            <div class="row g-3">
-                                <div class="col-md-4">
-                                    <label class="form-label" for="@($"{p}-trips")">Kørsler pr. år</label>
-                                    <input id="@($"{p}-trips")" type="number" min="0" step="1" inputmode="numeric" class="form-control num"
-                                           @bind="transport.TripsPerYear" @bind:after="Recalculate" />
-                                </div>
-                                <div class="col-sm-6 col-md-4">
-                                    <label class="form-label" for="@($"{p}-trip-price")">Kundepris pr. kørsel</label>
-                                    <div class="input-group">
-                                        <input id="@($"{p}-trip-price")" type="number" step="1" inputmode="decimal" class="form-control num"
-                                               @bind="transport.CustomerPricePerTrip" @bind:after="Recalculate" />
-                                        <span class="input-group-text">kr.</span>
-                                        @if (transport.IsPriceAdjusted)
+                            <p class="form-text mb-0 mt-2">Kunden leverer selv til Stena – der er ingen kørsel på tilbuddet for denne fraktion.</p>
+                        }
+                        else
+                        {
+                            <div class="row g-3 mt-0">
+                                @if (transport.Category is { } selectedCategory)
+                                {
+                                    var hasBands = _tariff.HasDistanceBands(selectedCategory, transport.ServiceName);
+                                    var hasZones = _tariff.HasZones(selectedCategory, transport.ServiceName);
+                                    <div class="col-12">
+                                        <label class="form-label" for="@($"{p}-service")">Ydelse</label>
+                                        <select id="@($"{p}-service")" class="form-select" value="@transport.ServiceName" @onchange="e => OnTransportServiceSelected(line, e)">
+                                            <option value="">Vælg ydelse …</option>
+                                            @foreach (var service in _tariff.GetServiceNames(selectedCategory))
+                                            {
+                                                <option value="@service">@service</option>
+                                            }
+                                        </select>
+                                        @if (transport.SuggestionReason is { } reason)
                                         {
-                                            <button type="button" class="btn btn-secondary-outline" title="Brug tarifprisen" aria-label="Nulstil til tarifprisen" @onclick="() => ResetTransportPrice(line)">
-                                                <Icon Name="IconName.Reset" />
-                                            </button>
+                                            <div class="form-text">Valgt ud fra containeren: @reason – kan ændres</div>
                                         }
                                     </div>
-                                    @if (transport.SuggestedCustomerPricePerTrip is { } suggestedTrip)
+                                    @if (hasBands)
                                     {
-                                        <div class="form-text">Tarif: @DisplayFormat.Number(suggestedTrip) kr.</div>
+                                        <div class="col-sm-6">
+                                            <label class="form-label" for="@($"{p}-distance")">Afstand til modtager</label>
+                                            <div class="input-group">
+                                                <input id="@($"{p}-distance")" type="number" min="0" step="1" inputmode="decimal" class="form-control num" placeholder="Angiv km"
+                                                       @bind="transport.DistanceKm" @bind:after="() => OnTransportChanged(line)" />
+                                                <span class="input-group-text">km</span>
+                                            </div>
+                                            <div class="form-text">@DistanceSource(line)</div>
+                                        </div>
                                     }
-                                </div>
-                                <div class="col-sm-6 col-md-4">
-                                    <label class="form-label" for="@($"{p}-trip-cost")">Kostpris pr. kørsel</label>
-                                    <div class="input-group">
-                                        <input id="@($"{p}-trip-cost")" type="text" class="form-control num" value="@DisplayFormat.Number(transport.CostPricePerTrip)" readonly />
-                                        <span class="input-group-text">kr.</span>
+                                    @if (hasZones)
+                                    {
+                                        <div class="col-sm-6">
+                                            <label class="form-label" for="@($"{p}-zone")">Zone</label>
+                                            <select id="@($"{p}-zone")" class="form-select" @bind="transport.Zone" @bind:after="() => OnTransportChanged(line)">
+                                                <option value="">Vælg zone …</option>
+                                                @foreach (var zone in _tariff.GetVariants(selectedCategory, transport.ServiceName).Select(v => v.Zone).OfType<int>().Distinct().Order())
+                                                {
+                                                    <option value="@zone">Zone @zone</option>
+                                                }
+                                            </select>
+                                            <div class="form-text">
+                                                @(_draft.PickupPostalCode is { } code && _tariff.FindZone(selectedCategory, code) is { } found
+                                                    ? $"Postnr. {code} ligger i zone {found}"
+                                                    : "Zonen kunne ikke findes ud fra adressen – vælg zone")
+                                            </div>
+                                        </div>
+                                    }
+                                }
+                                else if (line.HasFraction)
+                                {
+                                    <div class="col-12">
+                                        <p class="form-text mb-0">Stena henter: vælg en container (så foreslås kørslen) eller en kørselstype.</p>
+                                    </div>
+                                }
+                            </div>
+
+                            @if (transport.IsSelected)
+                            {
+                                <div class="selected-item">Varenr. @transport.ItemNumber · @transport.Description</div>
+                                <div class="row g-3">
+                                    <div class="col-md-4">
+                                        <label class="form-label" for="@($"{p}-trips")">Kørsler pr. år</label>
+                                        <input id="@($"{p}-trips")" type="number" min="0" step="1" inputmode="numeric" class="form-control num"
+                                               @bind="transport.TripsPerYear" @bind:after="Recalculate" />
+                                    </div>
+                                    <div class="col-sm-6 col-md-4">
+                                        <label class="form-label" for="@($"{p}-trip-price")">Kundepris pr. kørsel</label>
+                                        <div class="input-group">
+                                            <input id="@($"{p}-trip-price")" type="number" step="1" inputmode="decimal" class="form-control num"
+                                                   @bind="transport.CustomerPricePerTrip" @bind:after="Recalculate" />
+                                            <span class="input-group-text">kr.</span>
+                                            @if (transport.IsPriceAdjusted)
+                                            {
+                                                <button type="button" class="btn btn-secondary-outline" title="Brug tarifprisen" aria-label="Nulstil til tarifprisen" @onclick="() => ResetTransportPrice(line)">
+                                                    <Icon Name="IconName.Reset" />
+                                                </button>
+                                            }
+                                        </div>
+                                        @if (transport.SuggestedCustomerPricePerTrip is { } suggestedTrip)
+                                        {
+                                            <div class="form-text">Tarif: @DisplayFormat.Number(suggestedTrip) kr.</div>
+                                        }
+                                    </div>
+                                    <div class="col-sm-6 col-md-4">
+                                        <label class="form-label" for="@($"{p}-trip-cost")">Kostpris pr. kørsel</label>
+                                        <div class="input-group">
+                                            <input id="@($"{p}-trip-cost")" type="text" class="form-control num" value="@DisplayFormat.Number(transport.CostPricePerTrip)" readonly />
+                                            <span class="input-group-text">kr.</span>
+                                        </div>
                                     </div>
                                 </div>
-                            </div>
+                            }
                         }
                     </div>
+                    </div>
+                    }
                 </div>
             }
         </section>
@@ -516,6 +734,18 @@ else if (!_draft.CanBeSaved)
             </div>
             <div class="panel-body">
                 <div class="row g-3">
+                    <div class="col-12">
+                        <span class="form-label d-block" id="layout-label">Tilbudsformat</span>
+                        <div class="layout-choice" role="radiogroup" aria-labelledby="layout-label">
+                            @foreach (var layout in Enum.GetValues<QuotationLayout>())
+                            {
+                                <input type="radio" class="btn-check" name="layout" id="@($"layout-{layout}")"
+                                       checked="@(_draft.Layout == layout)" @onchange="() => _draft.Layout = layout" />
+                                <label class="chip" for="@($"layout-{layout}")"><Icon Name="IconName.Check" Class="chip-check" /> @CustomerDocument.LayoutName(layout)</label>
+                            }
+                        </div>
+                        <div class="form-text">Alle tre formater kan ses og hentes som PDF på det gemte tilbud, så de kan sammenlignes.</div>
+                    </div>
                     <div class="col-md-6">
                         <label class="form-label" for="prepared-by">Udarbejdet af</label>
                         <input id="prepared-by" class="form-control" autocomplete="name" @bind="_draft.PreparedBy" />
@@ -533,14 +763,33 @@ else if (!_draft.CanBeSaved)
 </div>
 
 @code {
+    private const string BranchPrefix = "branch:";
+    private const string ReceiverPrefix = "receiver:";
+    private const string OtherReceiver = "other";
+    private const string TypedReceiver = "typed";
+    private const string NoWasteStream = "Uden affaldsstrøm";
+
     private readonly QuotationDraft _draft = new() { QuotationDate = DateOnly.FromDateTime(DateTime.Today) };
+    private readonly HashSet<FractionDraftLine> _expanded = [];
+    private readonly Dictionary<FractionDraftLine, ElementReference> _lineHeaders = [];
+    private readonly Dictionary<FractionDraftLine, ReceiverInput> _receiverInputs = [];
+    private readonly Dictionary<FractionDraftLine, DestinationDistance> _receiverDistances = [];
+    private readonly HashSet<string> _bulkSelected = [];
     private IReadOnlyList<FractionOption> _fractionOptions = [];
     private IReadOnlyList<WasteStream> _wasteStreams = [];
+    private IReadOnlyList<PriceListOption> _priceListOptions = [];
     private IReadOnlyList<ContainerType> _containerTypes = [];
     private IReadOnlyList<Branch> _branches = [];
+    private IReadOnlyList<ExternalReceiver> _receivers = [];
     private TransportTariff _tariff = new([], []);
     private BvResult _result = BvCalculator.Calculate(new QuotationLines());
     private QuotationSaveResult? _saved;
+    private FractionDraftLine? _focusLine;
+    private string _priceListInput = string.Empty;
+    private string? _priceListError;
+    private bool _isBulkAddOpen;
+    private int? _bulkStream;
+    private string _bulkSearch = string.Empty;
     private string? _saveError;
     private bool _isSaving;
 
@@ -549,10 +798,59 @@ else if (!_draft.CanBeSaved)
         _containerTypes = await ContainerTypes.GetAllAsync();
         _tariff = await TransportTariffs.GetAsync();
         _branches = [.. (await Branches.GetAllAsync()).OrderBy(b => b.Name, StringComparer.CurrentCulture)];
+        _receivers = [.. (await ExternalReceivers.GetAllAsync()).OrderBy(r => r.Name, StringComparer.CurrentCulture)];
+        _priceListOptions = await PriceLookup.GetPriceListOptionsAsync();
         await LoadFractionOptionsAsync();
-        _draft.AddFraction();
+        _expanded.Add(_draft.AddFraction());
         Recalculate();
     }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        // Scrolls to a line chosen in the overview, once it has been rendered expanded.
+        if (_focusLine is { } line && _lineHeaders.TryGetValue(line, out var header))
+        {
+            _focusLine = null;
+            await header.FocusAsync(preventScroll: false);
+        }
+    }
+
+    /// <summary>
+    /// The overview: lines named after fraction and item number, grouped by waste stream with a count, so a quotation
+    /// with many lines can be navigated without scrolling through all of them (user group, 21.10.2026).
+    /// </summary>
+    private RenderFragment Overview() => __builder =>
+    {
+        if (_draft.Fractions.Count == 0)
+        {
+            <p class="form-text px-3 pb-3 mb-0">Ingen fraktioner endnu.</p>
+            return;
+        }
+
+        foreach (var group in _draft.Fractions.GroupBy(f => f.WasteStreamNumber).OrderBy(g => g.Key ?? int.MaxValue))
+        {
+            <div class="overview-group">
+                <div class="overview-group-title">
+                    @WasteStreamName(group.Key) <span class="count-badge">@group.Count()</span>
+                </div>
+                <ul class="overview-list">
+                    @foreach (var line in group)
+                    {
+                        <li>
+                            <button type="button" class="overview-item @(_expanded.Contains(line) ? "is-open" : "")" @onclick="() => ShowLine(line)">
+                                <span class="overview-dot @(line.IsComplete ? "is-complete" : "")" aria-hidden="true"></span>
+                                <span class="overview-name">@(_draft.Fractions.IndexOf(line) + 1). @line.DisplayName</span>
+                                <span class="visually-hidden">@(line.IsComplete ? "Udfyldt" : "Mangler oplysninger")</span>
+                            </button>
+                        </li>
+                    }
+                </ul>
+            </div>
+        }
+    };
+
+    private string WasteStreamName(int? number) =>
+        _wasteStreams.FirstOrDefault(s => s.Number == number)?.Name ?? NoWasteStream;
 
     private async Task LoadFractionOptionsAsync()
     {
@@ -560,16 +858,64 @@ else if (!_draft.CanBeSaved)
         _wasteStreams = [.. _fractionOptions.Select(f => f.WasteStream).OfType<WasteStream>().Distinct().OrderBy(s => s.Number)];
     }
 
+    private string PriceListName(int number) =>
+        _priceListOptions.FirstOrDefault(o => o.Number == number)?.Name.Replace($"Prisliste {number}", "").Trim(' ', '(', ')') ?? "";
+
+    private async Task OnPriceListKeyDownAsync(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter")
+        {
+            await AddPriceListAsync();
+        }
+    }
+
+    private async Task AddPriceListAsync()
+    {
+        if (!int.TryParse(_priceListInput.Trim(), out var number) || _priceListOptions.All(o => o.Number != number))
+        {
+            _priceListError = $"Prisliste \"{_priceListInput.Trim()}\" findes ikke i prisdata.";
+            return;
+        }
+
+        _priceListError = null;
+        _priceListInput = string.Empty;
+        if (!_draft.AssignedPriceListNumbers.Contains(number))
+        {
+            _draft.AssignedPriceListNumbers.Add(number);
+            await OnPricingInputChangedAsync();
+        }
+    }
+
+    private async Task RemovePriceListAsync(int number)
+    {
+        _draft.AssignedPriceListNumbers.Remove(number);
+        await OnPricingInputChangedAsync();
+    }
+
     private async Task OnPickupAddressSelectedAsync(ResolvedAddress address)
     {
         var distances = await BranchFinder.FindDistancesAsync(address.Location);
         _draft.SetPickupAddress(address, distances, _tariff);
+
+        // Fractions driven to an external receiver keep it; their distance is measured from the new address.
+        _receiverDistances.Clear();
+        foreach (var line in _draft.Fractions.Where(f => f.ExternalReceiver is not null))
+        {
+            await SelectReceiverAsync(line, line.ExternalReceiver!);
+        }
+
         Recalculate();
     }
 
     /// <summary>Branches nearest first once the address is known, otherwise alphabetically.</summary>
     private IEnumerable<Branch> BranchOptions() =>
         _draft.BranchDistances.Count > 0 ? _draft.BranchDistances.Select(d => d.Branch) : _branches;
+
+    /// <summary>External receivers that take the fraction first.</summary>
+    private IEnumerable<(ExternalReceiver Receiver, int Index)> ReceiverOptions(FractionDraftLine line) =>
+        _receivers
+            .Select((receiver, index) => (receiver, index))
+            .OrderBy(r => r.receiver.Accepts(line.ItemNumber, line.WasteStreamNumber) ? 0 : 1);
 
     private string BranchLabel(Branch branch) =>
         _draft.BranchDistances.FirstOrDefault(d => d.Branch.Code == branch.Code) is { } distance
@@ -581,8 +927,36 @@ else if (!_draft.CanBeSaved)
             ? $"ca. {DisplayFormat.Number(distance.DistanceKm, 1)} km (anslået)"
             : $"{DisplayFormat.Number(distance.DistanceKm, 1)} km kørsel";
 
+    private string ReceiverValue(FractionDraftLine line)
+    {
+        if (_receiverInputs.ContainsKey(line))
+        {
+            return OtherReceiver;
+        }
+
+        if (line.ExternalReceiver is { } receiver)
+        {
+            var index = _receivers.ToList().IndexOf(receiver);
+            return index >= 0 ? $"{ReceiverPrefix}{index}" : TypedReceiver;
+        }
+
+        return line.ReceivingBranchCode is { } code ? $"{BranchPrefix}{code}" : string.Empty;
+    }
+
     private string DistanceSource(FractionDraftLine line)
     {
+        if (line.ExternalReceiver is not null)
+        {
+            if (!_receiverDistances.TryGetValue(line, out var measured))
+            {
+                return "Angiv afstanden fra kunden til modtageren";
+            }
+
+            return line.Transport.DistanceKm == measured.DistanceKm
+                ? (measured.IsEstimated ? "Anslået ud fra luftlinje – ret hvis nødvendigt" : "Beregnet køreafstand – kan rettes")
+                : $"Rettet (beregnet: {DisplayFormat.Number(measured.DistanceKm, 1)} km)";
+        }
+
         var distance = _draft.BranchDistances.FirstOrDefault(d => d.Branch.Code == line.ReceivingBranchCode);
         if (distance is null)
         {
@@ -594,6 +968,52 @@ else if (!_draft.CanBeSaved)
             : $"Rettet (beregnet: {DisplayFormat.Number(distance.DistanceKm, 1)} km)";
     }
 
+    private static string DensityHint(FractionDraftLine line) => line.DensityKeyFigure switch
+    {
+        { IsGuideline: true } figure when line.IsDensityFromKeyFigure =>
+            $"Vejledende nøgletal for {figure.Name.ToLowerInvariant()} – ret, hvis kundens materiale er anderledes",
+        { IsGuideline: true } figure => $"Rettet (vejledende: {DisplayFormat.Number(figure.KgPerLiter, 2)} kg/L)",
+        { } figure => $"Usikkert nøgletal ({figure.Name.ToLowerInvariant()}: {DisplayFormat.Number(figure.KgPerLiter, 2)} kg/L) – vægtfylden svinger meget mellem kunder",
+        null => "Intet nøgletal for fraktionen – angiv vægtfylde",
+    };
+
+    private static string MissingText(FractionDraftLine line) =>
+        string.Join(", ", new[]
+        {
+            line.IsPriceMissing ? "pris" : null,
+            line.AnnualVolumeKg <= 0 ? "mængde" : null,
+            line.IsTransportMissing ? "kørsel" : null,
+        }.OfType<string>());
+
+    private static string LineSummary(FractionDraftLine line)
+    {
+        if (!line.HasFraction)
+        {
+            return "Vælg affaldsstrøm og fraktion";
+        }
+
+        var parts = new List<string>
+        {
+            $"{DisplayFormat.Number(line.AnnualVolumeKg)} kg/år",
+            $"{DisplayFormat.Number(line.CustomerPricePerKg, 2)} kr./kg",
+            line.Container.IsSelected ? $"{DisplayFormat.Number(line.Container.Count)} × {line.Container.Description}" : "ingen container",
+        };
+        if (!string.IsNullOrWhiteSpace(line.Container.Placement))
+        {
+            parts.Add(line.Container.Placement);
+        }
+
+        parts.Add(line.Delivery == DeliveryMethod.CustomerDelivers
+            ? "kunden leverer selv"
+            : line.Transport.IsSelected ? $"{DisplayFormat.Number(line.Transport.TripsPerYear)} × {line.Transport.Description}" : "kørsel mangler");
+        if (line.ExternalReceiver is { } receiver)
+        {
+            parts.Add($"til {receiver.Name}");
+        }
+
+        return string.Join(" · ", parts);
+    }
+
     private static string CategoryName(TransportCategory category) => category switch
     {
         TransportCategory.CompactorTruck => "Komprimatorbil",
@@ -602,6 +1022,20 @@ else if (!_draft.CanBeSaved)
         TransportCategory.HaulerAndCrane => "Ophaler og kran",
         _ => category.ToString(),
     };
+
+    private void ToggleLine(FractionDraftLine line)
+    {
+        if (!_expanded.Remove(line))
+        {
+            _expanded.Add(line);
+        }
+    }
+
+    private void ShowLine(FractionDraftLine line)
+    {
+        _expanded.Add(line);
+        _focusLine = line;
+    }
 
     private void OnWasteStreamSelected(FractionDraftLine line)
     {
@@ -624,6 +1058,43 @@ else if (!_draft.CanBeSaved)
         Recalculate();
     }
 
+    private void ToggleBulkAdd()
+    {
+        _isBulkAddOpen = !_isBulkAddOpen;
+        _bulkSelected.Clear();
+    }
+
+    private IEnumerable<FractionOption> BulkCandidates() =>
+        _fractionOptions
+            .Where(f => f.WasteStream?.Number == _bulkStream)
+            .Where(f => _bulkSearch.Length == 0
+                || f.Description.Contains(_bulkSearch, StringComparison.CurrentCultureIgnoreCase)
+                || f.ItemNumber.Contains(_bulkSearch, StringComparison.OrdinalIgnoreCase));
+
+    private void ToggleBulkSelection(string itemNumber, ChangeEventArgs e)
+    {
+        if (e.Value is true)
+        {
+            _bulkSelected.Add(itemNumber);
+        }
+        else
+        {
+            _bulkSelected.Remove(itemNumber);
+        }
+    }
+
+    private async Task AddSelectedFractionsAsync()
+    {
+        var selected = _fractionOptions.Where(f => _bulkSelected.Contains(f.ItemNumber)).ToList();
+        await DraftPricing.AddFractionsAsync(_draft, selected);
+
+        // An empty starting line is replaced by the chosen fractions.
+        _draft.Fractions.RemoveAll(f => !f.HasFraction && f.AnnualVolumeKg == 0);
+        _bulkSelected.Clear();
+        _isBulkAddOpen = false;
+        Recalculate();
+    }
+
     private void ApplyContainerSuggestion(FractionDraftLine line, ContainerSuggestion suggestion)
     {
         line.ApplyContainerSuggestion(suggestion, _tariff, _draft.PickupPostalCode);
@@ -637,10 +1108,62 @@ else if (!_draft.CanBeSaved)
         Recalculate();
     }
 
-    private void OnBranchSelected(FractionDraftLine line, ChangeEventArgs e)
+    private void OnDeliverySelected(FractionDraftLine line, DeliveryMethod delivery)
     {
-        _draft.SelectReceivingBranch(line, e.Value?.ToString(), _tariff);
+        line.SetDelivery(delivery, _containerTypes, _tariff, _draft.PickupPostalCode);
         Recalculate();
+    }
+
+    private async Task OnReceiverSelectedAsync(FractionDraftLine line, ChangeEventArgs e)
+    {
+        var value = e.Value?.ToString() ?? string.Empty;
+        if (value == OtherReceiver)
+        {
+            _receiverInputs[line] = new ReceiverInput();
+            return;
+        }
+
+        if (value == TypedReceiver)
+        {
+            // The receiver typed earlier is chosen again: keep it.
+            _receiverInputs.Remove(line);
+            return;
+        }
+
+        _receiverInputs.Remove(line);
+        _receiverDistances.Remove(line);
+        if (value.StartsWith(ReceiverPrefix, StringComparison.Ordinal)
+            && int.TryParse(value[ReceiverPrefix.Length..], out var index) && index < _receivers.Count)
+        {
+            await SelectReceiverAsync(line, _receivers[index]);
+        }
+        else
+        {
+            _draft.SelectReceivingBranch(line, value.StartsWith(BranchPrefix, StringComparison.Ordinal) ? value[BranchPrefix.Length..] : null, _tariff);
+        }
+
+        Recalculate();
+    }
+
+    private async Task UseTypedReceiverAsync(FractionDraftLine line, ReceiverInput input)
+    {
+        var receiver = new ExternalReceiver(input.Name.Trim(), input.Resolved?.FormattedAddress ?? input.Address.Trim(), input.Resolved?.Location, [], []);
+        _receiverInputs.Remove(line);
+        await SelectReceiverAsync(line, receiver);
+        Recalculate();
+    }
+
+    /// <summary>Sends the fraction to the receiver, with the driving distance from the pickup address when both positions are known.</summary>
+    private async Task SelectReceiverAsync(FractionDraftLine line, ExternalReceiver receiver)
+    {
+        DestinationDistance? distance = null;
+        if (_draft.PickupLocation is { } pickup && receiver.Location is { } location)
+        {
+            distance = await BranchFinder.FindDistanceAsync(pickup, location);
+            _receiverDistances[line] = distance;
+        }
+
+        _draft.SelectExternalReceiver(line, receiver, distance, _tariff);
     }
 
     private void OnTransportCategorySelected(FractionDraftLine line, ChangeEventArgs e)
@@ -698,11 +1221,33 @@ else if (!_draft.CanBeSaved)
         }
     }
 
-    private void AddFraction() => _draft.AddFraction();
+    private void AddFraction()
+    {
+        var line = _draft.AddFraction();
+        _expanded.Add(line);
+        _focusLine = line;
+    }
 
     private void RemoveFraction(FractionDraftLine line)
     {
         _draft.Fractions.Remove(line);
+        _expanded.Remove(line);
+        _lineHeaders.Remove(line);
+        _receiverInputs.Remove(line);
+        _receiverDistances.Remove(line);
         Recalculate();
+    }
+
+    /// <summary>An external receiver being typed in by hand.</summary>
+    private sealed class ReceiverInput
+    {
+        public string Name { get; set; } = string.Empty;
+
+        public string Address { get; set; } = string.Empty;
+
+        /// <summary>The address chosen from the address search, with its position; null when typed by hand.</summary>
+        public ResolvedAddress? Resolved { get; set; }
+
+        public bool IsComplete => !string.IsNullOrWhiteSpace(Name) && !string.IsNullOrWhiteSpace(Address);
     }
 }

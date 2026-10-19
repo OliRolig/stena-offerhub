@@ -20,6 +20,12 @@ public sealed class ContainerDraftLine
     /// <summary>Stena's rental cost per container per month.</summary>
     public decimal CostPerMonth { get; private set; }
 
+    /// <summary>
+    /// Where the containers stand at the customer, e.g. "Bygning AA, ved port 1". Needed when the containers are
+    /// delivered and the customer is set up, so it is kept per fraction and not in a general comment.
+    /// </summary>
+    public string Placement { get; set; } = string.Empty;
+
     public bool IsSelected => !string.IsNullOrEmpty(ItemNumber);
 
     /// <summary>Selects a container size and fills in Stena's rental cost; null removes the container.</summary>
@@ -34,5 +40,5 @@ public sealed class ContainerDraftLine
         new(Description, Count, CustomerRentPerMonth, CostPerMonth);
 
     internal QuotedContainer ToQuotedContainer() =>
-        new(ItemNumber, Description, Count, CustomerRentPerMonth, CostPerMonth);
+        new(ItemNumber, Description, Count, CustomerRentPerMonth, CostPerMonth, Placement.Trim());
 }
