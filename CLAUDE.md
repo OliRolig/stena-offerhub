@@ -52,7 +52,8 @@ Solution skeleton exists (structure: see `docs/architecture.md`). Implemented so
   workbook) and logo blue `#007DC5`, sections and links as on the workbook's "Tilbud til kunden" sheet; no cost
   prices or BV. QuestPDF Community license: fine for this student prototype, production at Stena needs a paid license.
 - Local run from a folder: `scripts/local/publish-local.ps1 -Destination <folder>` publishes to `<folder>\app` and
-  copies `Start OfferHub.cmd`, which saves quotations in `<folder>\Gemte tilbud`.
+  copies `Start OfferHub.cmd`, which saves quotations in `<folder>\Gemte tilbud`. `-ZipPath <zip>` also makes a
+  self-contained zip for testers (with `Vejledning.txt`, without saved quotations).
 - Transport (`Domain/Transport/TransportTariff`): category → service as in the workbook; the item number
   follows from the distance band ("- 40 Km") or the postal-code zone ("Zoner liftbiler"/"Zoner k-bil").
   Catalogue and zones are generated from the workbook; prices in `SampleTransportTariff` are estimates.

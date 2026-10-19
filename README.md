@@ -62,7 +62,19 @@ The folder then holds `Start OfferHub.cmd` (starts OfferHub on `http://localhost
 customer, `Tilbud 0001 - <customer>.pdf`). Run the script again
 after pulling changes; close the OfferHub window first. Saved quotations are never touched by the script.
 The launcher runs in the Development environment, so address search and your user secrets (OpenRouteService key)
-work as with `dotnet watch`.
+work as with `dotnet watch`. Add `-SelfContained` to bundle the .NET runtime (no .NET install needed).
+
+### Send to testers (zip)
+
+```powershell
+./scripts/local/publish-local.ps1 -Destination "$HOME\Desktop\OfferHub test" -ZipPath "$HOME\Desktop\OfferHub.zip"
+```
+
+The zip (about 60 MB) is self-contained, holds `Vejledning.txt` (a short Danish guide) and leaves out saved
+quotations. Testers unzip it and double-click `Start OfferHub.cmd`; they need 64-bit Windows, nothing else.
+Your user secrets are not included, so distances are estimated unless you pass `-OpenRouteServiceApiKey <key>`,
+which is readable by anyone with the zip: use a separate key for testers and revoke it afterwards.
+The zip contains Stena's real prices; only share it with people Stena has approved.
 
 ### Map services (optional, free)
 
