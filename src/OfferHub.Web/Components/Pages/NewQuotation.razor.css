@@ -123,3 +123,204 @@
 .save-hint {
     margin: -0.75rem 0 1.25rem;
 }
+
+/* Wide screens: result and overview stay in view beside the form while scrolling through many fraction lines. */
+@media (min-width: 1200px) {
+    .side-stack {
+        position: sticky;
+        top: 1rem;
+        display: flex;
+        flex-direction: column;
+        gap: 1rem;
+        max-height: calc(100vh - 2rem);
+    }
+
+    .side-stack .fraction-overview {
+        min-height: 0;
+        overflow-y: auto;
+    }
+}
+
+/* Overview of fraction lines, grouped by waste stream. */
+.fraction-overview > summary {
+    cursor: pointer;
+    list-style: none;
+}
+
+.fraction-overview > summary::-webkit-details-marker {
+    display: none;
+}
+
+.overview-group {
+    padding: 0.5rem 0.75rem 0.75rem;
+}
+
+.overview-group + .overview-group {
+    border-top: 1px solid var(--oh-border);
+}
+
+.overview-group-title {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.25rem 0.5rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--oh-muted);
+}
+
+.overview-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.overview-item {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    width: 100%;
+    min-height: 44px;
+    padding: 0.35rem 0.5rem;
+    border: 0;
+    border-radius: var(--oh-radius-sm);
+    background: transparent;
+    color: var(--oh-ink);
+    font-size: 0.875rem;
+    text-align: left;
+}
+
+.overview-item:hover,
+.overview-item.is-open {
+    background: var(--oh-accent-soft);
+}
+
+.overview-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.overview-dot {
+    flex: none;
+    width: 0.6rem;
+    height: 0.6rem;
+    border-radius: 50%;
+    border: 2px solid var(--oh-warning-border);
+    background: var(--oh-warning-bg);
+}
+
+.overview-dot.is-complete {
+    border-color: var(--oh-success-border);
+    background: var(--oh-success-ink);
+}
+
+/* Fraction lines can be folded, so 30 lines stay manageable. */
+.line-item-header {
+    flex-wrap: wrap;
+    scroll-margin-top: 1rem;
+}
+
+.line-item-header:focus {
+    outline: none;
+}
+
+.line-item-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    min-height: 44px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--oh-ink);
+    text-align: left;
+}
+
+.line-item-chevron {
+    width: 1rem;
+    color: var(--oh-muted);
+}
+
+.line-item-collapsed {
+    padding-bottom: 0.75rem;
+}
+
+.line-item-collapsed .line-item-header {
+    margin-bottom: 0.25rem;
+}
+
+.line-item-summary {
+    padding-left: 1.4rem;
+    font-size: 0.8125rem;
+    color: var(--oh-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.panel-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+/* Price lists on the customer. */
+.price-list-picker {
+    display: flex;
+    gap: 0.5rem;
+    max-width: 28rem;
+}
+
+.assigned-price-lists,
+.delivery-choice,
+.layout-choice {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-top: 0.5rem;
+}
+
+.delivery-choice {
+    margin-top: 0;
+}
+
+/* Adding several fractions of a waste stream at once. */
+.bulk-add {
+    margin: 0 1.25rem 1rem;
+    padding: 1rem;
+    background: var(--oh-surface-muted);
+    border: 1px solid var(--oh-border);
+    border-radius: var(--oh-radius-sm);
+}
+
+.bulk-add-list {
+    list-style: none;
+    margin: 1rem 0;
+    padding: 0;
+    max-height: 18rem;
+    overflow-y: auto;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr));
+    column-gap: 1.5rem;
+}
+
+.bulk-add-list li {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 40px;
+    font-size: 0.875rem;
+}
+
+.bulk-add-list .form-check-input {
+    flex: none;
+    width: 1.25rem;
+    height: 1.25rem;
+    margin: 0;
+}
+
+.bulk-add-actions {
+    display: flex;
+    gap: 0.5rem;
+}

@@ -1,6 +1,7 @@
 using OfferHub.Application;
 using OfferHub.Application.Maps;
 using OfferHub.Application.Quotations;
+using OfferHub.Domain.Quotations;
 using OfferHub.Infrastructure.Adressevaelger;
 using OfferHub.Infrastructure.FileSystem;
 using OfferHub.Infrastructure.GoogleMaps;
@@ -108,11 +109,22 @@ app.UseHttpsRedirection();
 app.UseAntiforgery();
 
 app.MapStaticAssets();
-// The customer PDF of a saved quotation, rendered from the saved snapshot.
-app.MapGet("/quotations/{id:guid}/pdf", async (Guid id, QuotationArchive archive, CancellationToken cancellationToken) =>
-    await archive.GetAsync(id, cancellationToken) is { } quotation
-        ? Results.File(archive.RenderPdf(quotation), "application/pdf", QuotationFileNames.Pdf(quotation))
-        : Results.NotFound());
+// The customer PDF of a saved quotation, rendered from the saved snapshot; "?layout=" renders another format, e.g. to
+// compare the three formats.
+app.MapGet("/quotations/{id:guid}/pdf", async (Guid id, string? layout, QuotationArchive archive, CancellationToken cancellationToken) =>
+{
+    if (await archive.GetAsync(id, cancellationToken) is not { } quotation)
+    {
+        return Results.NotFound();
+    }
+
+    if (Enum.TryParse<QuotationLayout>(layout, ignoreCase: true, out var chosen) && Enum.IsDefined(chosen))
+    {
+        quotation = quotation with { Layout = chosen };
+    }
+
+    return Results.File(archive.RenderPdf(quotation), "application/pdf", QuotationFileNames.Pdf(quotation));
+});
 
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();

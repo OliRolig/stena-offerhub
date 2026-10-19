@@ -26,8 +26,8 @@ else if (_quotation is not { } q)
 }
 else
 {
-    var fractionsWithContainer = q.Fractions.Where(f => f.Container is not null).ToList();
-    var fractionsWithTransport = q.Fractions.Where(f => f.Transport is not null).ToList();
+    var layout = ShownLayout(q);
+    var isGrouped = layout != QuotationLayout.Sections;
     var total = q.CalculateCustomerAmountPerYear();
 
     <header class="page-header d-print-none">
@@ -43,11 +43,26 @@ else
             <button type="button" class="btn btn-secondary-outline" onclick="window.print()">
                 <Icon Name="IconName.Printer" /> Udskriv
             </button>
-            <a class="btn btn-primary" href="@($"quotations/{q.Id}/pdf")" download>
+            <a class="btn btn-primary" href="@PdfUrl(q, layout)" download>
                 <Icon Name="IconName.Download" /> Hent PDF
             </a>
         </div>
     </header>
+
+    @* The three formats the user group will compare; the one chosen on the quotation is marked. *@
+    <nav class="layout-tabs d-print-none" aria-label="Tilbudsformat">
+        @foreach (var option in Enum.GetValues<QuotationLayout>())
+        {
+            <a class="layout-tab @(option == layout ? "is-active" : "")" href="@($"quotations/{q.Id}?layout={option}")"
+               aria-current="@(option == layout ? "page" : null)">
+                @CustomerDocument.LayoutName(option)
+                @if (option == q.Layout)
+                {
+                    <span class="status-label">Valgt</span>
+                }
+            </a>
+        }
+    </nav>
 
     <div class="row g-4">
         <div class="col-xl-8">
@@ -81,103 +96,61 @@ else
                     }
                 </section>
 
-                <section class="doc-section">
-                    <h3 class="doc-section-title">Affaldsfraktioner og mængder</h3>
-                    <table class="doc-table">
-                        <thead>
-                            <tr>
-                                <th scope="col">Fraktion</th>
-                                <th scope="col" class="num">Forventet mængde pr. år</th>
-                                <th scope="col" class="num">Pris</th>
-                                <th scope="col" class="num">Pr. år</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach (var fraction in q.Fractions)
-                            {
-                                <tr>
-                                    <td>
-                                        @fraction.Description
-                                        <div class="doc-muted">Varenr. @fraction.ItemNumber</div>
-                                    </td>
-                                    <td class="num">@DisplayFormat.Number(fraction.AnnualVolumeKg) kg</td>
-                                    <td class="num">
-                                        @DisplayFormat.Number(Math.Abs(fraction.CustomerPricePerKg), 2) kr./kg
-                                        <div class="doc-muted">@Direction(fraction.CustomerPricePerKg)</div>
-                                    </td>
-                                    <td class="num">@Amount(fraction.ToFractionLine().Revenue)</td>
-                                </tr>
-                            }
-                        </tbody>
-                    </table>
-                </section>
-
-                @if (fractionsWithContainer.Count > 0)
+                @foreach (var section in CustomerDocument.Build(q, layout))
                 {
                     <section class="doc-section">
-                        <h3 class="doc-section-title">Materiel</h3>
-                        <table class="doc-table">
-                            <thead>
-                                <tr>
-                                    <th scope="col">Container</th>
-                                    <th scope="col" class="num">Antal</th>
-                                    <th scope="col" class="num">Leje pr. stk. pr. md.</th>
-                                    <th scope="col" class="num">Pr. år</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @foreach (var fraction in fractionsWithContainer)
-                                {
-                                    var container = fraction.Container!;
-                                    <tr>
-                                        <td>
-                                            @container.Description
-                                            <div class="doc-muted">Til @fraction.Description</div>
-                                        </td>
-                                        <td class="num">@DisplayFormat.Number(container.Count)</td>
-                                        <td class="num">
-                                            @DisplayFormat.Number(Math.Abs(container.CustomerRentPerMonth), 2) kr.
-                                            <div class="doc-muted">@Direction(container.CustomerRentPerMonth)</div>
-                                        </td>
-                                        <td class="num">@Amount(container.ToContainerLine().AnnualRent)</td>
-                                    </tr>
-                                }
-                            </tbody>
-                        </table>
-                    </section>
-                }
-
-                @if (fractionsWithTransport.Count > 0)
-                {
-                    <section class="doc-section">
-                        <h3 class="doc-section-title">Transport</h3>
+                        <h3 class="doc-section-title">@section.Title</h3>
                         <table class="doc-table">
                             <thead>
                                 <tr>
                                     <th scope="col">Ydelse</th>
-                                    <th scope="col" class="num">Kørsler pr. år</th>
-                                    <th scope="col" class="num">Pris pr. kørsel</th>
+                                    <th scope="col" class="num">Mængde pr. år</th>
+                                    <th scope="col" class="num">Pris</th>
                                     <th scope="col" class="num">Pr. år</th>
                                 </tr>
                             </thead>
                             <tbody>
-                                @foreach (var fraction in fractionsWithTransport)
+                                @foreach (var row in section.Rows)
                                 {
-                                    var transport = fraction.Transport!;
-                                    <tr>
+                                    var isSubRow = isGrouped && row.Kind != CustomerDocumentRowKind.Fraction;
+                                    <tr class="@(isSubRow ? "doc-sub-row" : isGrouped ? "doc-main-row" : "")">
                                         <td>
-                                            @transport.Description
-                                            <div class="doc-muted">Til @fraction.Description</div>
+                                            @row.Text
+                                            <div class="doc-muted">
+                                                @(string.IsNullOrEmpty(row.ItemNumber) ? "" : $"Varenr. {row.ItemNumber}")@(row.Note is { } note ? $" · {note}" : "")
+                                            </div>
                                         </td>
-                                        <td class="num">@DisplayFormat.Number(transport.TripsPerYear)</td>
+                                        <td class="num">@DisplayFormat.Number(row.Quantity) @row.QuantityUnit</td>
                                         <td class="num">
-                                            @DisplayFormat.Number(Math.Abs(transport.CustomerPricePerTrip), 2) kr.
-                                            <div class="doc-muted">@Direction(transport.CustomerPricePerTrip)</div>
+                                            @if (row.UnitPrice is { } price)
+                                            {
+                                                @($"{DisplayFormat.Price(Math.Abs(price))} {row.PriceUnit}")
+                                                <div class="doc-muted">@Direction(price)</div>
+                                            }
+                                            else
+                                            {
+                                                <span class="doc-muted">Flere priser</span>
+                                            }
                                         </td>
-                                        <td class="num">@Amount(transport.ToTransportLine().Revenue)</td>
+                                        <td class="num">
+                                            @Amount(row.Amount)
+                                            <div class="doc-muted">@Direction(row.Amount)</div>
+                                        </td>
                                     </tr>
                                 }
                             </tbody>
+                            @if (section.Subtotal is { } subtotal)
+                            {
+                                <tfoot>
+                                    <tr>
+                                        <th scope="row" colspan="3" class="num">I alt pr. år</th>
+                                        <td class="num">
+                                            @Amount(subtotal)
+                                            <div class="doc-muted">@Direction(subtotal)</div>
+                                        </td>
+                                    </tr>
+                                </tfoot>
+                            }
                         </table>
                     </section>
                 }
@@ -219,6 +192,8 @@ else
                 <dl class="internal-facts panel-body">
                     <div><dt>Segment</dt><dd>@q.Segment</dd></div>
                     <div><dt>Beregningsgrundlag</dt><dd>@(q.Basis == CalculationBasis.TerminalPrice ? "Terminalpris" : "Filialpris")</dd></div>
+                    <div><dt>Kundens prislister</dt><dd>@(q.PriceListNumbers.Count == 0 ? $"Ingen ({PriceListRules.DefaultPriceListNumber} brugt)" : string.Join(", ", q.PriceListNumbers))</dd></div>
+                    <div><dt>Priser fra prisliste</dt><dd>@UsedPriceLists(q)</dd></div>
                     <div><dt>Justerede priser</dt><dd>@AdjustedPrices(q)</dd></div>
                 </dl>
             </section>
@@ -230,6 +205,10 @@ else
     [Parameter]
     public Guid Id { get; set; }
 
+    /// <summary>A format to preview instead of the one chosen on the quotation, e.g. to compare the three.</summary>
+    [SupplyParameterFromQuery(Name = "layout")]
+    public string? LayoutQuery { get; set; }
+
     private Quotation? _quotation;
     private bool _isLoaded;
 
@@ -238,6 +217,12 @@ else
         _quotation = await Archive.GetAsync(Id);
         _isLoaded = true;
     }
+
+    private QuotationLayout ShownLayout(Quotation quotation) =>
+        Enum.TryParse<QuotationLayout>(LayoutQuery, ignoreCase: true, out var layout) && Enum.IsDefined(layout) ? layout : quotation.Layout;
+
+    private static string PdfUrl(Quotation quotation, QuotationLayout layout) =>
+        layout == quotation.Layout ? $"quotations/{quotation.Id}/pdf" : $"quotations/{quotation.Id}/pdf?layout={layout}";
 
     /// <summary>Who pays, from the customer's point of view; the workbook's sign convention: negative = the customer pays.</summary>
     private static string Direction(decimal amount) => amount switch
@@ -248,6 +233,15 @@ else
     };
 
     private static string Amount(decimal amount) => DisplayFormat.Kroner(Math.Abs(amount));
+
+    private static string UsedPriceLists(Quotation quotation)
+    {
+        var used = quotation.Fractions
+            .GroupBy(f => f.PriceListNumber)
+            .OrderBy(g => g.Key ?? int.MaxValue)
+            .Select(g => $"{g.Key?.ToString() ?? "ukendt"} ({g.Count()})");
+        return string.Join(", ", used);
+    }
 
     private static string AdjustedPrices(Quotation quotation)
     {

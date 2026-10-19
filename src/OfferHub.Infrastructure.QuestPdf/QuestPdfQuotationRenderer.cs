@@ -85,57 +85,31 @@ public sealed class QuestPdfQuotationRenderer : IQuotationPdfRenderer
 
     private static void ComposeContent(IContainer container, Quotation quotation)
     {
-        var withContainer = quotation.Fractions.Where(f => f.Container is not null).ToList();
-        var withTransport = quotation.Fractions.Where(f => f.Transport is not null).ToList();
+        // Containers and emptyings are indented under their fraction when the layout groups them.
+        var isGrouped = quotation.Layout != QuotationLayout.Sections;
 
         container.PaddingTop(18).PaddingBottom(10).Column(column =>
         {
             column.Spacing(20);
             column.Item().Element(c => ComposeParties(c, quotation));
 
-            column.Item().Element(c => ComposeTable(
-                c,
-                "Affaldsfraktioner og mængder",
-                [new("Varenr.", 1.1f), new("Fraktion", 3.2f), new("Mængde pr. år", 1.6f, true), new("Pris pr. kg", 1.5f, true), new("Beløb pr. år", 1.6f, true)],
-                quotation.Fractions.Select(f => new TableCell[]
-                {
-                    new(f.ItemNumber),
-                    new(f.Description),
-                    new($"{Number(f.AnnualVolumeKg, 0)} kg"),
-                    new($"{Number(Math.Abs(f.CustomerPricePerKg), 2)} kr.", Payer(f.CustomerPricePerKg)),
-                    new(Kroner(f.ToFractionLine().Revenue)),
-                })));
-
-            if (withContainer.Count > 0)
+            foreach (var section in CustomerDocument.Build(quotation, quotation.Layout))
             {
                 column.Item().Element(c => ComposeTable(
                     c,
-                    "Materiel",
-                    [new("Varenr.", 1.1f), new("Container", 3.2f), new("Antal", 0.9f, true), new("Leje pr. stk. pr. md.", 2.2f, true), new("Beløb pr. år", 1.6f, true)],
-                    withContainer.Select(f => new TableCell[]
+                    section.Title,
+                    [new("Varenr.", 1.1f), new("Ydelse", 3.4f), new("Mængde pr. år", 1.5f, true), new("Pris", 1.7f, true), new("Beløb pr. år", 1.5f, true)],
+                    section.Rows.Select(row => new TableCell[]
                     {
-                        new(f.Container!.ItemNumber),
-                        new(f.Container.Description, $"Til {f.Description}"),
-                        new(Number(f.Container.Count, 0)),
-                        new($"{Number(Math.Abs(f.Container.CustomerRentPerMonth), 2)} kr.", Payer(f.Container.CustomerRentPerMonth)),
-                        new(Kroner(f.Container.ToContainerLine().AnnualRent)),
-                    })));
-            }
-
-            if (withTransport.Count > 0)
-            {
-                column.Item().Element(c => ComposeTable(
-                    c,
-                    "Transport",
-                    [new("Varenr.", 1.1f), new("Ydelse", 3.2f), new("Kørsler pr. år", 1.3f, true), new("Pris pr. kørsel", 1.8f, true), new("Beløb pr. år", 1.6f, true)],
-                    withTransport.Select(f => new TableCell[]
-                    {
-                        new(f.Transport!.ItemNumber),
-                        new(f.Transport.Description, $"Til {f.Description}"),
-                        new(Number(f.Transport.TripsPerYear, 0)),
-                        new($"{Number(Math.Abs(f.Transport.CustomerPricePerTrip), 2)} kr.", Payer(f.Transport.CustomerPricePerTrip)),
-                        new(Kroner(f.Transport.ToTransportLine().Revenue)),
-                    })));
+                        new(row.ItemNumber),
+                        new(row.Text, row.Note, IsSubRow: isGrouped && row.Kind != CustomerDocumentRowKind.Fraction, IsStrong: isGrouped && row.Kind == CustomerDocumentRowKind.Fraction),
+                        new($"{Number(row.Quantity, 0)} {row.QuantityUnit}"),
+                        row.UnitPrice is { } price
+                            ? new($"{Price(price)} {row.PriceUnit}", Payer(price))
+                            : new("Flere priser"),
+                        new(Kroner(row.Amount), Payer(row.Amount)),
+                    }),
+                    section.Subtotal));
             }
 
             column.Item().Element(c => ComposeTotal(c, quotation.CalculateCustomerAmountPerYear()));
@@ -196,9 +170,10 @@ public sealed class QuestPdfQuotationRenderer : IQuotationPdfRenderer
             });
     }
 
-    private static void ComposeTable(IContainer container, string title, TableColumn[] columns, IEnumerable<TableCell[]> rows)
+    private static void ComposeTable(IContainer container, string title, TableColumn[] columns, IEnumerable<TableCell[]> rows, decimal? subtotal = null)
     {
-        container.Column(column =>
+        // A title is never left alone at the bottom of a page: it moves to the next page with the first rows.
+        container.EnsureSpace(110).Column(column =>
         {
             column.Item().Element(c => SectionTitle(c, title));
             column.Item().Table(table =>
@@ -231,9 +206,15 @@ public sealed class QuestPdfQuotationRenderer : IQuotationPdfRenderer
                         var isNumeric = columns[i].IsNumeric;
                         table.Cell().Background(background).BorderBottom(0.5f).BorderColor(Rule)
                             .PaddingVertical(5).PaddingHorizontal(6)
+                            .PaddingLeft(cell.IsSubRow ? 12 : 0)
                             .Column(stack =>
                             {
-                                stack.Item().Element(c => isNumeric ? c.AlignRight() : c.AlignLeft()).Text(cell.Text);
+                                var text = stack.Item().Element(c => isNumeric ? c.AlignRight() : c.AlignLeft()).Text(cell.Text);
+                                if (cell.IsStrong)
+                                {
+                                    text.SemiBold();
+                                }
+
                                 if (cell.Note is { } note)
                                 {
                                     stack.Item().Element(c => isNumeric ? c.AlignRight() : c.AlignLeft())
@@ -241,6 +222,21 @@ public sealed class QuestPdfQuotationRenderer : IQuotationPdfRenderer
                                 }
                             });
                     }
+                }
+
+                if (subtotal is { } amount)
+                {
+                    table.Cell().ColumnSpan((uint)columns.Length - 1).BorderTop(1).BorderColor(StenaBlue)
+                        .PaddingVertical(5).PaddingHorizontal(6).AlignRight().Text("I alt pr. år").SemiBold();
+                    table.Cell().BorderTop(1).BorderColor(StenaBlue).PaddingVertical(5).PaddingHorizontal(6).AlignRight()
+                        .Column(stack =>
+                        {
+                            stack.Item().AlignRight().Text(Kroner(amount)).SemiBold();
+                            if (Payer(amount) is { } payer)
+                            {
+                                stack.Item().AlignRight().Text(payer).FontSize(7.5f).FontColor(Muted);
+                            }
+                        });
                 }
             });
         });
@@ -326,6 +322,9 @@ public sealed class QuestPdfQuotationRenderer : IQuotationPdfRenderer
 
     private static string Number(decimal value, int decimals) => value.ToString($"N{decimals}", _danish);
 
+    /// <summary>A unit price without sign, with up to three decimals: kilo prices on the price lists have three.</summary>
+    private static string Price(decimal value) => Math.Abs(value).ToString("#,##0.00#", _danish);
+
     private static string Date(DateOnly date) => date.ToString("dd.MM.yyyy", _danish);
 
     private static byte[] LoadLogo()
@@ -339,5 +338,5 @@ public sealed class QuestPdfQuotationRenderer : IQuotationPdfRenderer
 
     private sealed record TableColumn(string Header, float Width, bool IsNumeric = false);
 
-    private sealed record TableCell(string Text, string? Note = null);
+    private sealed record TableCell(string Text, string? Note = null, bool IsSubRow = false, bool IsStrong = false);
 }

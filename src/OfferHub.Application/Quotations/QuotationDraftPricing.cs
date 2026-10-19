@@ -22,6 +22,26 @@ public sealed class QuotationDraftPricing(PriceLookup priceLookup)
     }
 
     /// <summary>
+    /// Adds a priced line for each fraction, with the guideline density for its container suggestion, e.g. when
+    /// several fractions of a waste stream are chosen at once.
+    /// </summary>
+    public async Task<IReadOnlyList<FractionDraftLine>> AddFractionsAsync(
+        QuotationDraft draft, IEnumerable<FractionOption> fractions, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(draft);
+        ArgumentNullException.ThrowIfNull(fractions);
+
+        var lines = draft.AddFractions(fractions);
+        foreach (var line in lines)
+        {
+            await ApplyPriceAsync(draft, line, cancellationToken);
+            line.ApplyDensityKeyFigure();
+        }
+
+        return lines;
+    }
+
+    /// <summary>
     /// Re-applies prices to all lines, e.g. after the segment, price lists or date changed.
     /// Manually adjusted customer prices are kept.
     /// </summary>
