@@ -195,3 +195,55 @@
         print-color-adjust: exact;
     }
 }
+
+/* Grouped formats: the fraction first, its containers and emptyings indented below it. */
+.doc-main-row td:first-child {
+    font-weight: 600;
+}
+
+.doc-sub-row td:first-child {
+    padding-left: 1.5rem;
+}
+
+.doc-table tfoot th,
+.doc-table tfoot td {
+    background: transparent;
+    color: var(--oh-ink);
+    font-size: 0.875rem;
+    font-weight: 600;
+    border-top: 2px solid var(--stena-blue);
+    padding: 0.55rem 0.5rem;
+}
+
+/* Switching between the three quotation formats to compare them. */
+.layout-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-bottom: 1.5rem;
+}
+
+.layout-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 44px;
+    padding: 0 0.9rem;
+    border: 1px solid var(--oh-border-strong);
+    border-radius: var(--oh-radius-sm);
+    background: var(--oh-surface);
+    color: var(--oh-ink);
+    font-size: 0.875rem;
+    text-decoration: none;
+}
+
+.layout-tab:hover {
+    background: var(--oh-surface-muted);
+}
+
+.layout-tab.is-active {
+    border-color: var(--oh-accent);
+    background: var(--oh-accent-soft);
+    color: var(--oh-accent-hover);
+    font-weight: 600;
+}

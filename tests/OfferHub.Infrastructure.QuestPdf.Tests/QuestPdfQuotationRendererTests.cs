@@ -10,6 +10,7 @@ public class QuestPdfQuotationRendererTests
     {
         ItemNumber = $"1132{index:00}",
         Description = $"Fraktion {index} – pap og papir",
+        WasteStream = new WasteStream(index % 3 + 1, $"Affaldsstrøm {index % 3 + 1}"),
         AnnualVolumeKg = 20_000m + index,
         CustomerPricePerKg = index % 2 == 0 ? 0.25m : -0.4m,
         CostPricePerKg = 0.3m,
@@ -58,6 +59,31 @@ public class QuestPdfQuotationRendererTests
         var pdf = new QuestPdfQuotationRenderer().Render(quotation);
 
         Assert.Equal(1, CountPages(pdf));
+    }
+
+    [Theory]
+    [InlineData(QuotationLayout.PerFraction)]
+    [InlineData(QuotationLayout.ByWasteStream)]
+    [InlineData(QuotationLayout.Sections)]
+    public void Render_AnyLayout_ReturnsPdf(QuotationLayout layout)
+    {
+        var quotation = CreateQuotation(30) with { Layout = layout };
+
+        var pdf = new QuestPdfQuotationRenderer().Render(quotation);
+
+        Assert.Equal("%PDF", Encoding.ASCII.GetString(pdf, 0, 4));
+    }
+
+    [Fact]
+    public void Render_ThirtyFractionsByWasteStream_IsShorterThanPerFraction()
+    {
+        var quotation = CreateQuotation(30);
+        var renderer = new QuestPdfQuotationRenderer();
+
+        var grouped = CountPages(renderer.Render(quotation with { Layout = QuotationLayout.ByWasteStream }));
+        var perFraction = CountPages(renderer.Render(quotation with { Layout = QuotationLayout.PerFraction }));
+
+        Assert.True(grouped < perFraction, $"{grouped} pages by waste stream, {perFraction} per fraction");
     }
 
     private static int CountPages(byte[] pdf) =>

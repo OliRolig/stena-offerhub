@@ -16,6 +16,9 @@ public static class DisplayFormat
     public static string KronerWithDecimals(decimal? value) =>
         value is { } v ? $"{v.ToString("N2", _danish)} kr." : "–";
 
+    /// <summary>A unit price with two or three decimals, e.g. "0,875": kilo prices on the price lists have three.</summary>
+    public static string Price(decimal value) => value.ToString("#,##0.00#", _danish);
+
     public static string Number(decimal value, int decimals = 0) =>
         value.ToString($"N{decimals}", _danish);
 }

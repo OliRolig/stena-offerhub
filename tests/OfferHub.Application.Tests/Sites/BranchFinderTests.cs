@@ -39,6 +39,27 @@ public class BranchFinderTests
         Assert.Equal(Math.Round(straightLine * BranchFinder.RoadFactor, 1), grenaa.DistanceKm);
     }
 
+    [Fact]
+    public async Task FindDistanceAsync_DrivingDistance_ReturnsRoundedDistance()
+    {
+        var finder = new BranchFinder(new FakeBranches(), new FakeRoutes([33.04m]));
+
+        var distance = await finder.FindDistanceAsync(_customer, _branches[0].Location);
+
+        Assert.Equal(new DestinationDistance(33.0m, IsEstimated: false), distance);
+    }
+
+    [Fact]
+    public async Task FindDistanceAsync_NoRoute_EstimatesFromStraightLine()
+    {
+        var finder = new BranchFinder(new FakeBranches(), new UnavailableRouteDistanceService());
+
+        var distance = await finder.FindDistanceAsync(_customer, _branches[0].Location);
+
+        var straightLine = (decimal)_customer.StraightLineKmTo(_branches[0].Location);
+        Assert.Equal(new DestinationDistance(Math.Round(straightLine * BranchFinder.RoadFactor, 1), IsEstimated: true), distance);
+    }
+
     private sealed class FakeBranches : IBranchRepository
     {
         public Task<IReadOnlyList<Branch>> GetAllAsync(CancellationToken cancellationToken = default) =>

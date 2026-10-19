@@ -1,3 +1,4 @@
+using OfferHub.Domain.Containers;
 using OfferHub.Domain.Pricing;
 
 namespace OfferHub.Domain.Quotations;
@@ -29,6 +30,15 @@ public sealed record Quotation
     public required CustomerSegment Segment { get; init; }
 
     public required CalculationBasis Basis { get; init; }
+
+    /// <summary>The price lists assigned to the customer when the quotation was saved; empty = the default list.</summary>
+    public IReadOnlyList<int> PriceListNumbers { get; init; } = [];
+
+    /// <summary>
+    /// The format of the customer's quotation. Quotations saved before formats could be chosen use
+    /// <see cref="QuotationLayout.Sections"/>, the format they were made with.
+    /// </summary>
+    public QuotationLayout Layout { get; init; } = QuotationLayout.Sections;
 
     public IReadOnlyList<QuotedFraction> Fractions { get; init; } = [];
 
@@ -70,6 +80,9 @@ public sealed record QuotedFraction
 
     public required string Description { get; init; }
 
+    /// <summary>The waste stream the fraction belongs to, e.g. to group the quotation; null if unknown.</summary>
+    public WasteStream? WasteStream { get; init; }
+
     public required decimal AnnualVolumeKg { get; init; }
 
     public required decimal CustomerPricePerKg { get; init; }
@@ -83,11 +96,24 @@ public sealed record QuotedFraction
     /// <summary>The price list version the prices came from.</summary>
     public Guid? PriceListVersionId { get; init; }
 
+    /// <summary>The number of the price list the prices came from, so they can be kept up to date later.</summary>
+    public int? PriceListNumber { get; init; }
+
     public bool IsMovedBetweenSites { get; init; }
 
     public decimal? InternalTransportPricePerTon { get; init; }
 
+    /// <summary>Stena collects (default) or the customer delivers; a delivered fraction has no transport.</summary>
+    public DeliveryMethod Delivery { get; init; } = DeliveryMethod.StenaCollects;
+
+    /// <summary>The branch receiving the fraction, or null when it goes to an external receiver.</summary>
     public string? ReceivingBranchCode { get; init; }
+
+    /// <summary>The external receiver the fraction is driven to, or null when it goes to a Stena branch.</summary>
+    public QuotedReceiver? ExternalReceiver { get; init; }
+
+    /// <summary>How often the fraction's containers are emptied: on a fixed plan or on demand.</summary>
+    public PickupFrequency Pickup { get; init; } = PickupFrequency.OnDemand;
 
     public QuotedContainer? Container { get; init; }
 
@@ -105,13 +131,25 @@ public sealed record QuotedFraction
             : new FractionCostLine(AnnualVolumeKg, null, null, null);
 }
 
+/// <summary>An external receiver (not a Stena branch) on a saved quotation.</summary>
+/// <param name="Name">Receiver name, e.g. a disposal or recycling company.</param>
+/// <param name="Address">The address the fraction is driven to.</param>
+public sealed record QuotedReceiver(string Name, string Address);
+
 /// <summary>The containers of a fraction on a saved quotation.</summary>
+/// <param name="ItemNumber">Rental item number.</param>
+/// <param name="Description">Container description.</param>
+/// <param name="Count">Number of containers.</param>
+/// <param name="CustomerRentPerMonth">Monthly rent per container charged to the customer.</param>
+/// <param name="CostPerMonth">Stena's rental cost per container per month.</param>
+/// <param name="Placement">Where the containers stand at the customer, e.g. "Bygning AA, port 1"; empty if not given.</param>
 public sealed record QuotedContainer(
     string ItemNumber,
     string Description,
     decimal Count,
     decimal CustomerRentPerMonth,
-    decimal CostPerMonth)
+    decimal CostPerMonth,
+    string Placement = "")
 {
     public ContainerLine ToContainerLine() =>
         new(Description, Count, CustomerRentPerMonth, CostPerMonth);

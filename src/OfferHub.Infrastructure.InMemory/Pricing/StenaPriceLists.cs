@@ -4,7 +4,7 @@ using OfferHub.Domain.Pricing;
 namespace OfferHub.Infrastructure.InMemory.Pricing;
 
 /// <summary>
-/// Stena's real prices for the fraction catalogue (<see cref="FractionCatalogue"/>), merged into one price list.
+/// Stena's real price lists for the fraction catalogue (<see cref="FractionCatalogue"/>), one per price list number.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -14,13 +14,13 @@ namespace OfferHub.Infrastructure.InMemory.Pricing;
 /// are left out.
 /// </para>
 /// <para>
-/// The sales representative does not choose a price list: each fraction gets its newest price across all price
-/// lists. Many lists change on the same date, so on a tie <see cref="TerminalPriceListNumber"/> wins, otherwise the
-/// lowest list number. The result is published as <see cref="PriceListRules.DefaultPriceListNumber"/>, the list
-/// that applies when a customer has no price list, with one version valid from the newest start date.
+/// Every price list number in the export becomes a <see cref="PriceList"/> with one version, valid from the newest
+/// start date on that list. The sales representative assigns the customer's lists (user group, 21.10.2026), and each
+/// fraction gets its price from the first of them that has it (<see cref="PriceListRules.InPriorityOrder"/>); list
+/// <see cref="PriceListRules.DefaultPriceListNumber"/>, which is in the export, catches the rest.
 /// </para>
 /// <para>
-/// Assumptions to fit the model (confirm with Stena): the customer price is the same for all segments A-D, the
+/// Assumptions to fit the model (confirm with Stena): a list's price is the customer price for all segments A-D, the
 /// terminal price is the item's price on <see cref="TerminalPriceListNumber"/> and the branch price its price on
 /// <see cref="BranchPriceListNumber"/>. If one of the two is missing the other is used; items on neither are left
 /// out, since no BV can be calculated.
@@ -57,40 +57,52 @@ public static class StenaPriceLists
         var terminalPrices = PricesOn(rows, TerminalPriceListNumber);
         var branchPrices = PricesOn(rows, BranchPriceListNumber);
 
-        var newest = rows
-            .GroupBy(r => r.ItemNumber)
-            .Select(g => g
-                .OrderByDescending(r => r.ValidFrom)
-                .ThenBy(r => r.PriceListNumber == TerminalPriceListNumber ? 0 : 1)
-                .ThenBy(r => r.PriceListNumber)
-                .First())
-            .ToList();
-
-        var prices = new List<FractionPrice>();
-        foreach (var row in newest)
+        var priceLists = new List<PriceList>();
+        foreach (var list in rows.GroupBy(r => r.PriceListNumber).OrderBy(g => g.Key))
         {
-            var hasTerminal = terminalPrices.TryGetValue(row.ItemNumber, out var terminal);
-            var hasBranch = branchPrices.TryGetValue(row.ItemNumber, out var branch);
-            if (!hasTerminal && !hasBranch)
+            var prices = new List<FractionPrice>();
+            foreach (var row in list)
+            {
+                var hasTerminal = terminalPrices.TryGetValue(row.ItemNumber, out var terminal);
+                var hasBranch = branchPrices.TryGetValue(row.ItemNumber, out var branch);
+                if (!hasTerminal && !hasBranch)
+                {
+                    continue;
+                }
+
+                var entry = catalogue[row.ItemNumber];
+                var customerPrices = Enum.GetValues<CustomerSegment>().ToDictionary(s => s, _ => row.PricePerKg);
+                prices.Add(new FractionPrice(
+                    entry.ItemNumber,
+                    entry.Description,
+                    hasTerminal ? terminal : branch,
+                    hasBranch ? branch : terminal,
+                    customerPrices,
+                    _wasteStreams[entry.WasteStreamNumber]));
+            }
+
+            if (prices.Count == 0)
             {
                 continue;
             }
 
-            var entry = catalogue[row.ItemNumber];
-            var customerPrices = Enum.GetValues<CustomerSegment>().ToDictionary(s => s, _ => row.PricePerKg);
-            prices.Add(new FractionPrice(
-                entry.ItemNumber,
-                entry.Description,
-                hasTerminal ? terminal : branch,
-                hasBranch ? branch : terminal,
-                customerPrices,
-                _wasteStreams[entry.WasteStreamNumber]));
+            var priceList = new PriceList(list.Key, Name(list.Key));
+            priceList.PublishVersion(list.Max(r => r.ValidFrom), prices);
+            priceLists.Add(priceList);
         }
 
-        var priceList = new PriceList(PriceListRules.DefaultPriceListNumber, "Seneste priser (alle prislister)");
-        priceList.PublishVersion(newest.Max(r => r.ValidFrom), prices);
-        return [priceList];
+        return priceLists;
     }
+
+    /// <summary>The export has numbers only; the lists whose use is known get a name.</summary>
+    private static string Name(int number) => number switch
+    {
+        TerminalPriceListNumber => $"Prisliste {number} (terminalpris)",
+        BranchPriceListNumber => $"Prisliste {number} (filialpris)",
+        PriceListRules.SmallCustomerPriceListNumber => $"Prisliste {number} (småkunder)",
+        PriceListRules.DefaultPriceListNumber => $"Prisliste {number} (standard)",
+        _ => $"Prisliste {number}",
+    };
 
     private static Dictionary<string, decimal> PricesOn(IEnumerable<PriceRow> rows, int priceListNumber) =>
         rows.Where(r => r.PriceListNumber == priceListNumber).ToDictionary(r => r.ItemNumber, r => r.PricePerKg);

@@ -1,6 +1,7 @@
 using OfferHub.Application.Quotations;
 using OfferHub.Domain.Containers;
 using OfferHub.Domain.Pricing;
+using OfferHub.Domain.Quotations;
 using OfferHub.Domain.Transport;
 
 namespace OfferHub.Application.Tests.Quotations;
@@ -157,5 +158,38 @@ public class QuotationArchiveTests
         var all = await archive.GetAllAsync();
 
         Assert.Equal([2, 1], all.Select(q => q.Number));
+    }
+
+    [Fact]
+    public async Task SaveAsync_UserGroupDetails_AreKeptOnTheQuotation()
+    {
+        var draft = CreateDraft();
+        draft.AssignedPriceListNumbers.AddRange([9657, 33]);
+        draft.Layout = QuotationLayout.ByWasteStream;
+        var line = draft.Fractions[0];
+        line.Container.Placement = " Bygning AA, port 1 ";
+        line.Pickup = PickupFrequency.Weekly;
+
+        var quotation = (await CreateArchive(new FakeQuotationRepository()).SaveAsync(draft)).Quotation;
+
+        Assert.Equal([33, 9657], quotation.PriceListNumbers);
+        Assert.Equal(QuotationLayout.ByWasteStream, quotation.Layout);
+        var fraction = Assert.Single(quotation.Fractions);
+        Assert.Equal("Bygning AA, port 1", fraction.Container?.Placement);
+        Assert.Equal(PickupFrequency.Weekly, fraction.Pickup);
+        Assert.Equal(DeliveryMethod.StenaCollects, fraction.Delivery);
+    }
+
+    [Fact]
+    public async Task SaveAsync_CustomerDelivers_SavesFractionWithoutTransport()
+    {
+        var draft = CreateDraft();
+        draft.Fractions[0].SetDelivery(DeliveryMethod.CustomerDelivers, [], _tariff, postalCode: null);
+
+        var quotation = (await CreateArchive(new FakeQuotationRepository()).SaveAsync(draft)).Quotation;
+
+        var fraction = Assert.Single(quotation.Fractions);
+        Assert.Equal(DeliveryMethod.CustomerDelivers, fraction.Delivery);
+        Assert.Null(fraction.Transport);
     }
 }

@@ -1,3 +1,5 @@
+using OfferHub.Domain.Pricing;
+
 namespace OfferHub.Application.Quotations;
 
 /// <summary>
@@ -10,6 +12,7 @@ namespace OfferHub.Application.Quotations;
 /// <param name="Description">Fraction description.</param>
 /// <param name="CustomerPricePerKg">Customer price for the segment, or null if the price list has none.</param>
 /// <param name="CostPricePerKg">Stena's terminal or branch price per kg.</param>
+/// <param name="WasteStream">The waste stream the fraction belongs to, or null if unknown.</param>
 public sealed record PriceLookupResult(
     int PriceListNumber,
     Guid PriceListVersionId,
@@ -17,4 +20,5 @@ public sealed record PriceLookupResult(
     string ItemNumber,
     string Description,
     decimal? CustomerPricePerKg,
-    decimal CostPricePerKg);
+    decimal CostPricePerKg,
+    WasteStream? WasteStream = null);

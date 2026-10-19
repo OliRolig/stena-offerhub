@@ -114,7 +114,7 @@ public class PriceLookupTests
 
         var options = await lookup.GetPriceListOptionsAsync();
 
-        Assert.Equal(new PriceListOption(100, "List 100"), Assert.Single(options));
+        Assert.Equal(new PriceListOption(100, "List 100", FractionCount: 1), Assert.Single(options));
     }
 
     [Fact]
@@ -165,5 +165,69 @@ public class PriceLookupTests
 
         Assert.Equal(["113210", "112510", "433010"], fractions.Select(f => f.ItemNumber));
         Assert.Equal(iron, fractions[0].WasteStream);
+    }
+
+    private static PriceList PriceListWith(int number, params FractionPrice[] prices)
+    {
+        var priceList = new PriceList(number, $"List {number}");
+        priceList.PublishVersion(_august, prices);
+        return priceList;
+    }
+
+    private static FractionPrice Plastic(decimal price) =>
+        new("F-200", "Plastic", 1.2m, 1.0m, new Dictionary<CustomerSegment, decimal> { [CustomerSegment.A] = price });
+
+    [Fact]
+    public async Task FindPriceAsync_FractionOnlyOnHigherAssignedList_UsesThatList()
+    {
+        var lookup = new PriceLookup(new FakePriceListRepository(
+            PriceListWith(33, Cardboard(0.6m)),
+            PriceListWith(9657, Plastic(0.9m))));
+
+        var result = await lookup.FindPriceAsync(Request([33, 9657], itemNumber: "F-200"));
+
+        Assert.Equal(9657, result?.PriceListNumber);
+        Assert.Equal(0.9m, result?.CustomerPricePerKg);
+    }
+
+    [Fact]
+    public async Task FindPriceAsync_FractionOnNoAssignedList_FallsBackToDefaultList()
+    {
+        var lookup = new PriceLookup(new FakePriceListRepository(
+            PriceListWith(33, Cardboard(0.6m)),
+            PriceListWith(PriceListRules.DefaultPriceListNumber, Plastic(0.2m))));
+
+        var result = await lookup.FindPriceAsync(Request([33], itemNumber: "F-200"));
+
+        Assert.Equal(PriceListRules.DefaultPriceListNumber, result?.PriceListNumber);
+        Assert.Equal(0.2m, result?.CustomerPricePerKg);
+    }
+
+    [Fact]
+    public async Task FindPriceAsync_Fraction_ReturnsItsWasteStream()
+    {
+        var paper = new WasteStream(4, "Pap og papir");
+        var noSegments = new Dictionary<CustomerSegment, decimal>();
+        var lookup = new PriceLookup(new FakePriceListRepository(
+            PriceListWith(100, new FractionPrice("433010", "Avis rotation", 0.6m, 0.5m, noSegments, paper))));
+
+        var result = await lookup.FindPriceAsync(Request([100], itemNumber: "433010"));
+
+        Assert.Equal(paper, result?.WasteStream);
+    }
+
+    [Fact]
+    public async Task GetAvailableFractionsAsync_SeveralAssignedLists_ReturnsFractionsOfAllListsAndDefault()
+    {
+        var oil = new FractionPrice("F-300", "Oil", 1m, 1m, new Dictionary<CustomerSegment, decimal>());
+        var lookup = new PriceLookup(new FakePriceListRepository(
+            PriceListWith(33, Cardboard(0.6m)),
+            PriceListWith(9657, Plastic(0.9m), Cardboard(0.7m)),
+            PriceListWith(PriceListRules.DefaultPriceListNumber, oil),
+            PriceListWith(500, new FractionPrice("F-400", "Not assigned", 1m, 1m, new Dictionary<CustomerSegment, decimal>()))));
+
+        var fractions = await lookup.GetAvailableFractionsAsync([33, 9657], _september);
+
+        Assert.Equal(["F-100", "F-200", "F-300"], fractions.Select(f => f.ItemNumber).Order());
     }
 }

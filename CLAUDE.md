@@ -23,16 +23,20 @@ Solution skeleton exists (structure: see `docs/architecture.md`). Implemented so
   `Infrastructure.InMemory/Pricing/FractionCatalogue.cs`, generated from the workbook's "Opdatering 05.24" sheet.
   Prices are real: `StenaPriceLists` reads the embedded `Pricing/StenaPrices.csv`, the latest "Afhentet pris" per
   price list and item number from Stena's export "Priser og prislister - Data trukket d. 12.10.26" (in the git-ignored
-  `Dokumenter/`; department rows and per-piece rows left out). The sales rep does not pick a price list: each fraction
-  gets its newest price across all lists (tie: list 4, then lowest number), published as list 15000.
+  `Dokumenter/`; department rows and per-piece rows left out), and publishes every list in it (about 1,100).
+  The sales rep adds the customer's price lists; each fraction is priced from the first of them that has it
+  (`PriceListRules.InPriorityOrder`), and the price list number is shown and saved per fraction.
   Assumptions (confirm with Stena): terminal price = list 4, branch price = list 6, same customer price for A-D.
+  Transport and container rent are not on price lists yet (the export's per-piece rows were left out).
 - On a fraction line the sales representative picks the waste stream first, then the fraction (as in Excel).
 - Container suggestion (`Domain/Containers/ContainerAdvisor`): from yearly kg, bulk density and pickup frequency
   (on demand or fixed). Densities come from Stena's study "Undersøgelse af nøgletal for enkelte fraktioner"
   (`DensityKeyFigures`, only paper/cardboard, plastic and ØVA); other fractions need a density entered by hand.
-  Assumptions: containers are planned 80 % full; on demand a container should be full at most every other week.
+  Only guideline figures (corrugated cardboard, newspapers, office paper; not baled/shredded) are pre-filled; the
+  others are "uncertain" and only offered (user group 21.10.2026). Assumptions: containers are planned 80 % full; on demand a container should be full at most every other week.
   Container sizes and Stena's monthly rental cost come from `IContainerTypeRepository`
-  (`Infrastructure.InMemory/Containers/SampleContainerTypes`, curated from "Kapacitet_og_enhed_opdateret").
+  (`Infrastructure.InMemory/Containers/SampleContainerTypes`, curated from "Kapacitet_og_enhed_opdateret";
+  minicontainers only 240/660/1100 L, the sizes in use).
   Setups are ranked on yearly rent + emptyings (trip price from the tariff for the line's distance/zone; cheapest
   variant while unknown); sizes without an emptying service are left out, and the top 3 are shown. Weight limits
   are assumptions (mini 0.4 kg/L per EN 840, maxi 10 t, midi none). The sales rep limits sizes by room at the
@@ -41,6 +45,15 @@ Solution skeleton exists (structure: see `docs/architecture.md`). Implemented so
   that each hold their own container and transport (wish from Stena, Oct 2026), prices pre-filled
   (adjustable), live BV1/BV2/BV3. State lives in `Application/Quotations/QuotationDraft`; the page only binds
   to it. Fields "Udarbejdet af" and "Bemærkninger og betingelser" go on the customer quotation.
+  From the user group (21.10.2026): lines are named "fraction (item no.)", foldable, and listed in an overview
+  grouped by waste stream (left on wide screens); several fractions of a waste stream can be added at once.
+  Delivery per fraction: "Stena henter" (default) or "Kunden leverer selv" (no transport). Per container:
+  placement at the customer and emptying (fixed or on demand). The fraction goes to a branch or an external
+  receiver (`IExternalReceiverRepository`, empty until Stena's list arrives; typed by hand meanwhile, distance
+  from `BranchFinder.FindDistanceAsync`).
+- Quotation formats (`Domain/Quotations/QuotationLayout`, built by `Application/Quotations/CustomerDocument` for both
+  the page and the PDF): per fraction, by waste stream (summed), or sections (the old format; default for older
+  files). Chosen on the draft, saved on the quotation; `?layout=` previews/downloads the others.
 - Saved quotations: `Application/Quotations/QuotationArchive` saves a draft as a `Domain/Quotations/Quotation`
   snapshot (prices, `PriceListVersionId` per fraction and BV as saved; numbered 1, 2, ...; saving the same draft
   again replaces it), then the customer PDF. Ports `IQuotationRepository`, `IQuotationPdfStore` and
@@ -52,7 +65,8 @@ Solution skeleton exists (structure: see `docs/architecture.md`). Implemented so
   workbook) and logo blue `#007DC5`, sections and links as on the workbook's "Tilbud til kunden" sheet; no cost
   prices or BV. QuestPDF Community license: fine for this student prototype, production at Stena needs a paid license.
 - Local run from a folder: `scripts/local/publish-local.ps1 -Destination <folder>` publishes to `<folder>\app` and
-  copies `Start OfferHub.cmd`, which saves quotations in `<folder>\Gemte tilbud`.
+  copies `Start OfferHub.cmd`, which saves quotations in `<folder>\Gemte tilbud`. `-ZipPath <zip>` also makes a
+  self-contained zip for testers (with `Vejledning.txt`, without saved quotations).
 - Transport (`Domain/Transport/TransportTariff`): category → service as in the workbook; the item number
   follows from the distance band ("- 40 Km") or the postal-code zone ("Zoner liftbiler"/"Zoner k-bil").
   Catalogue and zones are generated from the workbook; prices in `SampleTransportTariff` are estimates.
@@ -72,6 +86,8 @@ Solution skeleton exists (structure: see `docs/architecture.md`). Implemented so
 - Each fraction has a terminal and a branch cost price and a customer price per segment (A-D).
 - A customer can have several price lists: the **lowest number** wins. No price list means 15000 (safety
   default); 15 is the small-customer list. (Assumption from the interview with Stena; confirm if in doubt.)
+  Per fraction, the lists are searched lowest number first and the first one with the fraction applies; 15000 is
+  always searched last (`PriceListRules.InPriorityOrder`).
 - Not modelled yet: east/west terminal prices, index-based ("Skarp pris") prices, segment from BV3.
 
 ## BV calculation
