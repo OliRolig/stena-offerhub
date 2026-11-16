@@ -1,0 +1,22 @@
+@startuml
+!include style.iuml
+left to right direction
+title Stena OfferHub – Use Case Diagram
+
+actor "Sales\nRepresentative" as SR
+actor "Pricing\nAdministrator" as PA
+
+rectangle "Stena OfferHub" {
+  usecase "UC1\nCreate Quotation" as UC1
+  usecase "UC2\nAdjust Quotation Prices" as UC2
+  usecase "UC3\nGenerate Quotation Document" as UC3
+  usecase "UC4\nMaintain Pricing Data" as UC4
+  usecase "UC5\nManage Pricing Versions" as UC5
+}
+
+SR -- UC1
+SR -- UC3
+UC2 .> UC1 : <<extend>>
+UC4 -- PA
+UC5 -- PA
+@enduml

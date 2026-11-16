@@ -1,0 +1,93 @@
+@startuml
+!include style.iuml
+hide circle
+hide methods
+hide empty members
+skinparam linetype polyline
+skinparam nodesep 70
+skinparam ranksep 70
+title Stena OfferHub – Domain Model
+
+class "SalesRepresentative" as SR <<actor>> {
+  sellerCode
+  name
+}
+class "PricingAdministrator" as PA <<actor>> {
+  name
+}
+class Customer {
+  customerNo
+  cvr
+  name
+  address
+}
+class CustomerCategory {
+  code
+  priceListNo
+  minimumAnnualBV3
+}
+class Quotation {
+  quotationNo
+  date
+  status
+  /revenue
+  /bv1
+  /bv2
+  /bv3
+  remarks
+}
+class QuotationLine {
+  expectedQuantity
+  unit
+  calculatedPrice
+  adjustedPrice
+}
+class WasteFraction {
+  name
+  description
+  materialCategory
+}
+class PriceListVersion {
+  validFrom
+  createdDate
+  isArchived
+}
+class PriceEntry {
+  costPrice
+  customerPrice
+  locationType
+  region
+}
+class MarketIndex {
+  name
+  source
+  value
+  date
+}
+class Container {
+  type
+  size
+  rentalPrice
+}
+class Transport {
+  type
+  zone
+  distance
+  noOfTrips
+  /transportCost
+}
+
+SR "1" -- "0..*" Quotation : prepares >
+Quotation "0..*" -- "1" Customer : is for >
+Customer "0..*" -- "1" CustomerCategory : belongs to >
+Quotation "1" *-- "1..*" QuotationLine : contains >
+QuotationLine "0..*" -- "1" WasteFraction : concerns >
+Quotation "0..*" -- "1" PriceListVersion : is based on >
+Quotation "1" -- "0..*" Transport : requires >
+QuotationLine "0..*" -- "0..1" Container : collected in >
+PriceListVersion "1" *-- "1..*" PriceEntry : contains >
+PriceEntry "0..*" -right- "1" WasteFraction : prices >
+PriceEntry "0..*" -- "1" CustomerCategory : applies to >
+PriceEntry "0..*" -- "0..1" MarketIndex : references >
+PA "1" -- "0..*" PriceListVersion : maintains >
+@enduml

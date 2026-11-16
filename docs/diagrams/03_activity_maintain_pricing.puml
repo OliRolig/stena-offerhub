@@ -1,0 +1,23 @@
+@startuml
+!include style.iuml
+title Activity Diagram – UC4 Maintain Pricing Data (to-be)
+
+|Pricing Administrator|
+start
+:Open pricing maintenance;
+|Stena OfferHub|
+:Display current price list version;
+|Pricing Administrator|
+:Review market information\n(e.g. LME, BDSV, EUWID,\nPlastic Information Europe);
+repeat
+  :Enter new prices per fraction\nand customer category;
+  :Set valid-from date;
+  |Stena OfferHub|
+  :Validate prices;
+repeat while (Validation errors?) is (yes) not (no)
+:Create new price list version;
+:Archive previous version (read-only);
+:Make new version available\nfor quotation creation;
+|Pricing Administrator|
+stop
+@enduml

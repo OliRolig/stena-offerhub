@@ -1,0 +1,42 @@
+@startuml
+!include style.iuml
+title Activity Diagram – UC1 Create Quotation (to-be)
+
+|Sales Representative|
+start
+:Start new quotation;
+|Stena OfferHub|
+:Display quotation form;
+|Sales Representative|
+:Enter customer information\n(seller code, CVR, customer no.);
+|Stena OfferHub|
+if (Customer already exists?) then (yes)
+  :Retrieve customer and\ncustomer category;
+else (no)
+  :Register as prospect\n(default price list 15000);
+endif
+repeat
+  |Sales Representative|
+  :Select waste fraction\nand expected quantity;
+  |Stena OfferHub|
+  :Look up applicable price\nfrom current price list version;
+  |Sales Representative|
+repeat while (More fractions?) is (yes) not (no)
+:Select container type\nand transport (type, distance, trips);
+|Stena OfferHub|
+:Calculate revenue and\nBV1, BV2, BV3;
+:Suggest customer category\nbased on annual BV3;
+:Present quotation summary;
+|Sales Representative|
+if (Prices acceptable?) then (no)
+  :Adjust prices\n(UC2 Adjust Quotation Prices);
+  |Stena OfferHub|
+  :Recalculate BV1–BV3;
+  |Sales Representative|
+else (yes)
+endif
+:Save quotation;
+|Stena OfferHub|
+:Store quotation linked to\nprice list version used;
+stop
+@enduml
