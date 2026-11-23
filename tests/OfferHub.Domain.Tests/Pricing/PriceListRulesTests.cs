@@ -39,6 +39,7 @@ public class PriceListRulesTests
     {
         Assert.Equal([15000], PriceListRules.InPriorityOrder([]));
     }
+<<<<<<< HEAD
 
     [Fact]
     public void InPriorityOrder_SeveralPriceLists_LowestNumberFirstThenDefault()
@@ -57,4 +58,6 @@ public class PriceListRulesTests
     {
         Assert.Equal([15000], PriceListRules.InPriorityOrder([]));
     }
+=======
+>>>>>>> 06c5447b43a1c142d80b2fe79e2addcbd1d5400d
 }
